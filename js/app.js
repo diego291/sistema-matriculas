@@ -179,7 +179,7 @@
     const d = rec.data, out = [];
     // Nuevo ingreso (registro rápido): solo se pide nombre, apellido y grado; el resto se carga en SIGES y Pacamara.
     if (d['Matrícula - Tipo de ingreso'] === 'Nuevo ingreso' && d['Matrícula - Origen'] !== 'Pacamara' && !ui.full) {
-      ['Est - Primer nombre', 'Est - Primer apellido', 'Ingreso - Grado'].forEach(k => { if (!trim(d[k])) out.push({ group: k.startsWith('Est') ? STEPS[0] : 'Datos de ingreso', label: k, key: k }); });
+      ['Est - Primer nombre', 'Est - Primer apellido', 'Est - Correo electrónico', 'Resp - Teléfono 1', 'Ingreso - Grado'].forEach(k => { if (!trim(d[k])) out.push({ group: k.startsWith('Est') ? STEPS[0] : k.startsWith('Resp') ? 'Responsable · Contacto y dirección' : 'Datos de ingreso', label: k, key: k }); });
       return out;
     }
     if (!EST_IDS.some(k => trim(d[k])) && d[SINNIE] !== 'Sí') out.push({ group: STEPS[0], label: 'Identificación del estudiante (NIE, NUI, DUI u otra)', key: EST_IDS[0] });
@@ -1233,15 +1233,15 @@
       return wrap;
     }
     function quickPanel() {
-      const keys = ['Est - Primer nombre', 'Est - Segundo nombre', 'Est - Primer apellido', 'Est - Segundo apellido', 'Est - NIE', 'Est - Fecha nacimiento', 'Est - Sexo',
+      const keys = ['Est - Primer nombre', 'Est - Segundo nombre', 'Est - Primer apellido', 'Est - Segundo apellido', 'Est - NIE', 'Est - Fecha nacimiento', 'Est - Sexo', 'Est - Correo electrónico',
         'Resp - Primer nombre', 'Resp - Primer apellido', 'Resp - Teléfono 1',
         'Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
       const wrap = h('div', {});
       const mk = (title, from, to) => h('div', { class: 'panel qk' }, h('h3', {}, title), h('div', { class: 'grid' }, keys.slice(from, to).map(k => { const f = field(BYKEY[k], d, after); f.hidden = false; return f; })));
       wrap.append(
-        mk('Nuevo ingreso · datos del alumno', 0, 7),
-        mk('Responsable (solo para ubicarlo)', 7, 10),
-        mk('Grado y sección a los que ingresa', 10, 17),
+        mk('Nuevo ingreso · datos del alumno', 0, 8),
+        mk('Responsable (solo para ubicarlo)', 8, 11),
+        mk('Grado y sección a los que ingresa', 11, 18),
         h('div', { class: 'note', style: 'margin:6px 2px 10px' }, 'Aquí solo registras que es nuevo ingreso. El resto de sus datos los cargarás directo en SIGES y Pacamara. ',
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.full = true; render(); } }, 'Abrir ficha completa (opcional)')),
         obsBox());

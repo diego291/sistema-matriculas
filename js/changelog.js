@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161940';
+window.APP_VERSION = '202612161945';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Correo y teléfono obligatorios', items: [
+    'En nuevo ingreso la ficha rápida ahora pide el correo del estudiante (SIGES lo exige) y el teléfono del responsable.',
+    'El teléfono 1 del responsable pasa a ser obligatorio para todos, y cuenta para marcar «Completado».'] },
   { fecha: '16/12/2026', titulo: 'Casilla «Aún no tiene NIE»', items: [
     'En la ficha del estudiante (llenado rápido y paso Identificación) hay una casilla «Nuevo ingreso: aún no tiene NIE». Al marcarla ya no se exige identificación y el alumno puede quedar completado. Se guarda en una columna nueva «Matrícula - Sin NIE».'] },
   { fecha: '16/12/2026', titulo: 'Lista dividida: pendientes y completados', items: [

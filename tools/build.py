@@ -136,7 +136,7 @@ add("Resp - Estado persona", g, S, "", "Estado persona", "", "ESTADO_PERSONA", "
 g = "Responsable · Contacto y dirección"
 add("Resp - Correo electrónico", g, A, "", "Correo electrónico", "Correo electrónico personal", TXT, "", "")
 add("Resp - Tipo teléfono", g, S, "", "Teléfonos: Tipo de tel.", "", "TIPO_TEL", "", "Movil")
-add("Resp - Teléfono 1", g, A, "", "Teléfonos: Teléfono", "Teléfono de contacto 1", ID, "", "70005678")
+add("Resp - Teléfono 1", g, A, "Ambos", "Teléfonos: Teléfono", "Teléfono de contacto 1", ID, "Obligatorio: teléfono de contacto del responsable.", "70005678")
 add("Resp - Teléfono 2", g, A, "", "Teléfonos (segundo)", "Teléfono de contacto 2", ID, "", "")
 add("Resp - Zona", g, S, "", "Zona", "", "ZONA", "", "Urbana")
 add("Resp - Departamento", g, S, "", "Departamento", "", "DEPARTAMENTO", "", "SAN SALVADOR")
