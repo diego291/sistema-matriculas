@@ -1037,27 +1037,49 @@
       const paintDocs = () => {
         docs.replaceChildren(...DOCS.map(([k, t]) => h('div', { class: 'docrow' }, h('span', {}, t),
           h('span', { class: 'seg' }, ['Recibido', 'Falta', 'No aplica'].map(v => h('button', { type: 'button', class: 'segb ' + (d[k] === v ? 'on ' + (v === 'Falta' ? 'bad' : v === 'Recibido' ? 'ok' : 'na') : ''), onclick: () => {
-            d[k] = d[k] === v ? '' : v; touch(rec); savedEl.textContent = 'Guardado'; paintDocs();
+            d[k] = d[k] === v ? '' : v; touch(rec); savedEl.textContent = 'Guardado'; paintDocs(); if (ui.valPaint) ui.valPaint();
           } }, v))))),
           h('div', { class: 'docbtns' },
-            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { DOCS.forEach(([k]) => { d[k] = 'Recibido'; }); touch(rec); savedEl.textContent = 'Guardado'; paintDocs(); } }, 'Todos recibidos'),
+            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { DOCS.forEach(([k]) => { d[k] = 'Recibido'; }); touch(rec); savedEl.textContent = 'Guardado'; paintDocs(); if (ui.valPaint) ui.valPaint(); } }, 'Todos recibidos'),
             h('span', { class: 'hint' }, docsMissing(d).length ? 'Faltan: ' + docsMissing(d).join(', ') : docsPending(d) ? `${docsPending(d)} sin revisar` : 'Documentos al día')));
       };
-      paintDocs();
+      ui.docsPaint = paintDocs; paintDocs();
       return h('div', { class: 'obs' }, h('h3', {}, 'Documentos y observaciones de esta matrícula'), docs, f);
     }
 
     function valBox() {
-      const keys = quick ? [V.tipo, V.docs, V.fecha, V.por] : [V.tipo, V.origen, V.siges, V.docs, V.fecha, V.por];
-      const box = h('div', { class: 'obs val' }, h('h3', {}, 'Verificación contra expediente físico'));
-      const grid = h('div', { class: 'valgrid' });
-      const repaint = () => { grid.replaceChildren(...keys.map(k => field(BYKEY[k], d, () => { touch(rec); savedEl.textContent = 'Guardado'; }))); };
-      repaint();
-      const mark = (estado) => h('button', { class: 'btn' + (estado === DOCS_OK ? '' : ' ghost'), type: 'button', onclick: () => { if (setVerified(rec, estado)) { repaint(); toast('Marcado: ' + estado); } } }, estado === DOCS_OK ? '✔ Expediente completo y coincide' : '✔ Verificado, faltan documentos');
-      box.append(grid, h('div', { class: 'valbtns' }, mark(DOCS_OK), mark(DOCS_FALTA)),
-        h('div', { class: 'hint' }, 'Si faltan documentos, anótalos en Observaciones. Al verificar se guarda tu nombre y la fecha.'));
-      const dupN = trim(d['Est - NIE']) && records.some(x => x.id !== rec.id && trim(x.data['Est - NIE']) === trim(d['Est - NIE']));
-      if (dupN) box.append(h('div', { class: 'warn' }, '⚠ Hay otro registro con este mismo NIE. Revisa que no esté duplicado.'));
+      const nuevo = d[V.tipo] === 'Nuevo ingreso';
+      const box = h('div', { class: 'obs val' });
+      const det = h('details', { class: 'valmore' }, h('summary', {}, 'Más detalles (tipo de ingreso, origen, estado SIGES…)'), h('div', { class: 'valgrid' }));
+      const fillDet = () => det.querySelector('.valgrid').replaceChildren(...[V.tipo, V.origen, V.siges, V.docs, V.fecha, V.por].map(k => field(BYKEY[k], d, () => { touch(rec); savedEl.textContent = 'Guardado'; paint(); })));
+      const save = () => { touch(rec); savedEl.textContent = 'Guardado'; paint(); };
+      const cargaBtn = (mark, name) => { const on = trim(d[mark]); return h('button', { class: 'btn' + (on ? '' : ' ghost'), type: 'button', title: on || '', onclick: () => { const who = operator(); if (!who) return; d[mark] = on ? '' : `${today()} · ${who}`; save(); } }, on ? `✔ Cargado en ${name}` : `Marcar cargado en ${name}`); };
+      function paint() {
+        const body = [];
+        if (nuevo) {
+          const dm = docsMissing(d), dp = docsPending(d);
+          body.push(h('h3', {}, 'Nuevo ingreso · seguimiento'),
+            h('div', { class: 'valrow' }, h('span', {}, 'Documentos'), dm.length ? h('span', { class: 'pill2 bad' }, 'Faltan: ' + dm.join(', ')) : dp ? h('span', { class: 'pill2 warn' }, dp + ' sin revisar') : h('span', { class: 'pill2 ok' }, 'Completos')),
+            h('div', { class: 'valbtns' }, cargaBtn(CARG.siges, 'SIGES'), cargaBtn(CARG.pac, 'Pacamara'),
+              h('button', { class: 'btn ghost', type: 'button', onclick: () => openLoader(rec) }, '📋 Ver datos para cargar')),
+            h('div', { class: 'hint' }, 'Sus datos se cargan directo en SIGES y Pacamara; aquí solo llevas el control de documentos y de la carga.'));
+        } else {
+          const ok = d[V.docs] === DOCS_OK, falta = d[V.docs] === DOCS_FALTA;
+          const mark = (estado) => h('button', { class: 'btn' + (estado === DOCS_OK ? '' : ' ghost'), type: 'button', onclick: () => {
+            if (estado === DOCS_OK) DOCS.forEach(([k]) => { if (!d[k]) d[k] = 'Recibido'; });
+            if (setVerified(rec, estado)) { paint(); if (ui.docsPaint) ui.docsPaint(); toast('Marcado: ' + estado); } } }, estado === DOCS_OK ? '✔ Expediente completo y coincide' : '✔ Verificado, faltan documentos');
+          body.push(h('h3', {}, 'Verificación contra expediente'),
+            h('div', { class: 'valrow' }, h('span', {}, 'Estado'),
+              ok || falta ? h('span', { class: 'pill2 ' + (ok ? 'ok' : 'warn') }, `${ok ? 'Verificado completo' : 'Verificado con faltantes'} · ${d[V.fecha] || ''} · ${d[V.por] || ''}`) : h('span', { class: 'pill2 warn' }, 'Pendiente de verificar')),
+            h('div', { class: 'valbtns' }, mark(DOCS_OK), mark(DOCS_FALTA),
+              ok || falta ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { d[V.docs] = 'Pendiente'; d[V.fecha] = ''; d[V.por] = ''; save(); } }, 'Quitar verificación') : null),
+            h('div', { class: 'hint' }, 'Compara lo digital con el expediente. Lo que falte, márcalo arriba en Documentos. Al verificar se guarda tu nombre y la fecha.'));
+        }
+        const dupN = trim(d['Est - NIE']) && records.some(x => x.id !== rec.id && trim(x.data['Est - NIE']) === trim(d['Est - NIE']));
+        box.replaceChildren(...[...body, dupN ? h('div', { class: 'warn' }, '⚠ Hay otro registro con este mismo NIE. Revisa que no esté duplicado.') : null, det].filter(Boolean));
+        fillDet();
+      }
+      ui.valPaint = paint; paint();
       return box;
     }
 

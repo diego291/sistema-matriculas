@@ -243,3 +243,6 @@ td.mat{white-space:nowrap}
 .rapid-h h3{margin:0}
 .rapid-tools{display:flex;flex-wrap:wrap;gap:6px}
 .rapid-bar input[type=checkbox]{width:auto;flex:none;margin:0}
+.valrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 8px;font-size:14px}
+.valmore{margin-top:10px}
+.valmore>summary{cursor:pointer;color:#1f5fbf;font-size:13px;font-weight:600}

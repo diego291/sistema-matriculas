@@ -1,6 +1,10 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161837';
+window.APP_VERSION = '202612161856';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Verificación más simple según el tipo de ingreso', items: [
+    'Antiguo ingreso: un cuadro corto con el estado (verificado o pendiente), los botones «Expediente completo y coincide» / «Verificado, faltan documentos» y «Quitar verificación». «Expediente completo» marca como recibidos los documentos aún sin revisar.',
+    'Nuevo ingreso: seguimiento de documentos y botones «Marcar cargado en SIGES» y «Marcar cargado en Pacamara».',
+    'Tipo de ingreso, origen, estado SIGES, fecha y quién verificó quedan en «Más detalles».'] },
   { fecha: '16/12/2026', titulo: 'Llenado rápido: solo lo obligatorio', items: [
     'Al abrir un alumno ahora ves UNA sola página con solo los campos obligatorios de SIGES y Pacamara (estudiante, responsable, grado y sección), con los que faltan marcados.',
     'Contador «Faltan N obligatorios» que baja mientras escribes, y casilla «Ver solo lo que falta» para esconder lo ya lleno.',
