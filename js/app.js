@@ -91,8 +91,6 @@
   function applyFixed(rec) {
     let ch = false;
     for (const k in FIXED) if (rec.data[k] !== FIXED[k]) { rec.data[k] = FIXED[k]; ch = true; }
-    const m = mailOf(rec.data['Est - NIE']);
-    if (m && !trim(rec.data[MAIL])) { rec.data[MAIL] = m; ch = true; }   // correo institucional: NIE@clases.edu.sv
     return ch;
   }
 
@@ -189,7 +187,7 @@
     if (!EST_IDS.some(k => trim(d[k])) && d[SINNIE] !== 'Sí') out.push({ group: STEPS[0], label: 'Identificación del estudiante (NIE, NUI, DUI u otra)', key: EST_IDS[0] });
     for (const c of COLS) {
       if (!c.req || !visible(c, d)) continue;
-      if (!trim(d[c.key])) out.push({ group: c.group, label: c.key, key: c.key });
+      if (!trim(d[c.key]) && !(c.key === MAIL && mailOf(d['Est - NIE']))) out.push({ group: c.group, label: c.key, key: c.key });   // el correo se completa solo con NIE@clases.edu.sv
     }
     for (const c of COLS) if (errorOf(c, d[c.key])) out.push({ group: c.group, label: c.key + ' (formato)', key: c.key });
     return out;
@@ -658,11 +656,14 @@
   function scriptPayload(list, sys) {
     return {
       v: 1, sistema: sys, creado: new Date().toISOString(),
-      alumnos: list.map(r => ({
-        id: r.id, nombre: listName(r.data) || '(sin nombre)', completo: !missingOf(r).length,
-        items: COLS.filter(c => c.system !== 'Interno' && (c.system === 'Ambos' || c.system === (sys === 'siges' ? 'SIGES' : 'Pacamara')) && trim(sys === 'siges' ? c.siges : c.pac) && trim(r.data[c.key]))
-          .map(c => ({ key: c.key, scope: c.key.split(' - ')[0], name: String(sys === 'siges' ? c.siges : c.pac).replace(/\*$/, '').trim(), value: forSystem(c, r.data[c.key], sys), kind: c.kind }))
-      }))
+      alumnos: list.map(r => {
+        const dd = Object.assign({}, r.data); if (!trim(dd[MAIL]) && mailOf(dd['Est - NIE'])) dd[MAIL] = mailOf(dd['Est - NIE']);
+        return {
+          id: r.id, nombre: listName(r.data) || '(sin nombre)', completo: !missingOf(r).length,
+          items: COLS.filter(c => c.system !== 'Interno' && (c.system === 'Ambos' || c.system === (sys === 'siges' ? 'SIGES' : 'Pacamara')) && trim(sys === 'siges' ? c.siges : c.pac) && trim(dd[c.key]))
+            .map(c => ({ key: c.key, scope: c.key.split(' - ')[0], name: String(sys === 'siges' ? c.siges : c.pac).replace(/\*$/, '').trim(), value: forSystem(c, dd[c.key], sys), kind: c.kind }))
+        };
+      })
     };
   }
   function openScriptData(rows) {
@@ -1025,6 +1026,7 @@
       i.addEventListener('change', () => { if (i.checked) d[SINNIE] = 'Sí'; else delete d[SINNIE]; touch(rec); savedEl.textContent = 'Guardado'; if (cb) cb(); else paintNav(); });
       return h('label', { class: 'sinnie', title: 'Para nuevo ingreso sin NIE todavía: deja de pedirse la identificación y el alumno puede quedar completado.' }, i, ' Nuevo ingreso: aún no tiene NIE');
     };
+    if (!trim(d[MAIL]) && mailOf(d['Est - NIE'])) d[MAIL] = mailOf(d['Est - NIE']);   // solo en pantalla; se guarda cuando se edita
     let prevNie = trim(d['Est - NIE']);
     const after = (c) => {
       suggest(c);
