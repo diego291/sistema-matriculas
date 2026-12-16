@@ -1,6 +1,6 @@
 import json, re, sys
-sys.path.insert(0, "/home/claude/build")
-src = open("/home/claude/build/build.py", encoding="utf-8").read().split("# =================== Libro")[0]
+sys.path.insert(0, "/home/claude/matricula-web/tools")
+src = open("/home/claude/matricula-web/tools/build.py", encoding="utf-8").read().split("# =================== Libro")[0]
 ns = {}
 exec(src, ns)
 C, CAT, EQUIV = ns["C"], ns["CAT"], ns["EQUIV"]

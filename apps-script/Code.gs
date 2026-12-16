@@ -61,6 +61,8 @@ function init_(sheet, columns) {
   let h = headers_(sheet);
   if (!h.length) h = FIXED.slice();
   columns.forEach(function (c) { if (h.indexOf(c) < 0) h.push(c); });
+  // Una hoja nueva trae solo 26 columnas: se agregan las que falten.
+  if (h.length > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), h.length - sheet.getMaxColumns());
   sheet.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold').setBackground('#d9e2f3');
   sheet.setFrozenRows(1);
   sheet.setFrozenColumns(2);
@@ -92,8 +94,9 @@ function upsertMany_(sheet, records) {
   // Asegura que existan todas las columnas que llegan.
   const need = {};
   records.forEach(function (rec) { Object.keys(rec.data || {}).forEach(function (k) { need[k] = true; }); });
-  init_(sheet, Object.keys(need));
-  const h = headers_(sheet);
+  let h = headers_(sheet);
+  const faltan = Object.keys(need).filter(function (k) { return h.indexOf(k) < 0; });
+  if (!h.length || faltan.length) { init_(sheet, Object.keys(need)); h = headers_(sheet); }
   const last = sheet.getLastRow();
   const idRows = {};
   if (last >= 2) {
@@ -116,6 +119,8 @@ function upsertMany_(sheet, records) {
   });
   if (toAppend.length) {
     const start = Math.max(sheet.getLastRow(), 1) + 1;
+    const hastaFila = start + toAppend.length - 1;
+    if (hastaFila > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), hastaFila - sheet.getMaxRows());
     sheet.getRange(start, 1, toAppend.length, h.length).setNumberFormat('@').setValues(toAppend);
   }
   return { ok: true, guardados: records.length };

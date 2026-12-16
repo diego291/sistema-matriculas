@@ -1766,6 +1766,20 @@ window.SCHEMA = {
    "upper": false
   },
   {
+   "key": "Ingreso - Sección actual (referencia)",
+   "label": "Sección actual (referencia)",
+   "group": "Datos de ingreso",
+   "system": "Pacamara",
+   "req": "",
+   "siges": "",
+   "pac": "Sección (valor actual)",
+   "kind": "text",
+   "catalog": null,
+   "note": "Solo referencia: sección en la que está hoy (viene de la base de Pacamara).",
+   "example": "PRIMER GRADO A",
+   "upper": false
+  },
+  {
    "key": "Ingreso - Sede educativa",
    "label": "Sede educativa",
    "group": "Datos de ingreso",

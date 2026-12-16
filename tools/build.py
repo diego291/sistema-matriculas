@@ -1,5 +1,5 @@
 import sys
-sys.path.insert(0, "/home/claude/build")
+sys.path.insert(0, "/home/claude/matricula-web/tools")
 from catalogs import CAT, EQUIV
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -155,6 +155,7 @@ add("Resp - Situación laboral", g, P, "Pacamara", "", "Situación Laboral", "SI
 add("Resp - Observaciones", g, P, "", "", "Observaciones", TXT, "", "")
 # ---------- Datos de ingreso
 g = "Datos de ingreso"
+add("Ingreso - Sección actual (referencia)", g, P, "", "", "Sección (valor actual)", TXT, "Solo referencia: sección en la que está hoy (viene de la base de Pacamara).", "PRIMER GRADO A")
 add("Ingreso - Sede educativa", g, S, "", "Sede Educativa", "", TXT, "Viene prefijada por el usuario de SIGES.", "")
 add("Ingreso - Nivel", g, S, "", "Nivel", "", "NIVEL", "Los demás campos (Ciclo, Modalidad, Grado, Año, Sección) dependen del Nivel en SIGES.", "Educación Básica")
 add("Ingreso - Ciclo", g, S, "", "Ciclo", "", TXT, "Texto exacto del catálogo (se carga según Nivel).", "")
@@ -306,6 +307,6 @@ eq.auto_filter.ref = f"A1:C{len(EQUIV)+1}"
 
 wb.move_sheet("Matrícula", offset=-(wb.sheetnames.index("Matrícula") - 0))  # primera hoja
 wb.active = 0
-out = "/home/claude/Plantilla_Matricula_SIGES_Pacamara.xlsx"
+out = "/home/claude/matricula-web/plantilla/Plantilla_Matricula_SIGES_Pacamara.xlsx"
 wb.save(out)
 print("columnas:", len(C), "->", out, wb.sheetnames)

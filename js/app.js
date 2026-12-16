@@ -112,7 +112,7 @@
     for (const c of COLS) if (errorOf(c, d[c.key])) out.push({ group: c.group, label: c.key + ' (formato)', key: c.key });
     return out;
   }
-  const secOf = d => [trim(d['Ingreso - Grado']), trim(d['Ingreso - Sección'])].filter(Boolean).join(' ');
+  const secOf = d => [trim(d['Ingreso - Grado']), trim(d['Ingreso - Sección'])].filter(Boolean).join(' ') || trim(d['Ingreso - Sección actual (referencia)']);
 
   // ---------- almacenamiento / sincronización ----------
   const rec$ = id => records.find(r => r.id === id);
@@ -485,15 +485,23 @@
     const head = rows[0].map(trim);
     const idx = head.map(n => (BYKEY[n] ? n : null));
     if (!idx.some(Boolean)) return toast('Las columnas no coinciden con la plantilla.');
-    let n = 0;
+    let n = 0, dup = 0;
+    const nies = new Set(records.map(r => trim(r.data['Est - NIE'])).filter(Boolean));
     for (const r of rows.slice(1)) {
       if (trim(r[0]).toUpperCase() === 'EJEMPLO') continue;
       const data = {};
       idx.forEach((k, i) => { if (k && trim(r[i])) data[k] = trim(r[i]); });
       if (!Object.keys(data).length) continue;
-      const rec = { id: uid(), updated: now(), data }; records.push(rec); touch(rec); n++;
+      const nie = trim(data['Est - NIE']);
+      if (nie && nies.has(nie)) { dup++; continue; }
+      if (nie) nies.add(nie);
+      const rec = { id: uid(), updated: now(), data: Object.assign(newData(), data) };
+      records.push(rec);
+      if (!queue.up.includes(rec.id)) queue.up.push(rec.id);
+      n++;
     }
-    store(LS.rec, records); render(); toast(`Importados ${n} registros.`);
+    saveQueue(); store(LS.rec, records); flushSoon(); render();
+    toast(`Importados ${n} registros` + (dup ? `; ${dup} omitidos por NIE repetido.` : '.'), 5000);
   }
 
   // ---------- configuración ----------
