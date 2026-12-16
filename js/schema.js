@@ -1532,7 +1532,7 @@ window.SCHEMA = {
    "label": "Correo electrónico",
    "group": "Responsable · Contacto y dirección",
    "system": "Ambos",
-   "req": "",
+   "req": "Ambos",
    "siges": "Correo electrónico",
    "pac": "Correo electrónico personal",
    "kind": "email",
