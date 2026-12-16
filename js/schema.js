@@ -1932,6 +1932,20 @@ window.SCHEMA = {
    "note": "",
    "example": "",
    "upper": false
+  },
+  {
+   "key": "Matrícula - Observaciones",
+   "label": "Observaciones",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "long",
+   "catalog": null,
+   "note": "Solo para el equipo (documentos pendientes, avisos). No se envía a SIGES ni a Pacamara.",
+   "example": "",
+   "upper": false
   }
  ],
  "groups": [
@@ -1943,7 +1957,8 @@ window.SCHEMA = {
   "Responsable · Datos personales",
   "Responsable · Contacto y dirección",
   "Responsable · Otros datos",
-  "Datos de ingreso"
+  "Datos de ingreso",
+  "Interno · Observaciones"
  ],
  "catalogs": {
   "SINO": [

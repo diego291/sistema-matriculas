@@ -167,11 +167,13 @@ add("Ingreso - Sección", g, A, "", "Sección", "Sección", TXT, "Letra (A, B, C
 add("Ingreso - Fecha de ingreso", g, S, "", "Fecha de ingreso", "", DATE, "dd/mm/aaaa.", "")
 add("Ingreso - Provisional", g, S, "", "Provisional", "", "SINO", "", "No")
 add("Ingreso - Observaciones", g, S, "", "Observaciones", "", TXT, "", "")
+g = "Interno · Observaciones"
+add("Matrícula - Observaciones", g, "Interno", "", "", "", TXT, "Solo para el equipo (documentos pendientes, avisos). No se envía a SIGES ni a Pacamara.", "")
 
 # =================== Libro
 wb = Workbook()
 ARIAL = "Arial"
-fills = {S: "DDEBF7", P: "E2EFDA", A: "FFF2CC"}
+fills = {S: "DDEBF7", P: "E2EFDA", A: "FFF2CC", "Interno": "EDEDED"}
 thin = Side(style="thin", color="BFBFBF")
 border = Border(left=thin, right=thin, top=thin, bottom=thin)
 MAXROW = 500
@@ -258,11 +260,11 @@ for i, t in enumerate(notes, 3):
     lg.cell(i, 1, "• " + t).font = Font(name=ARIAL, size=10)
 r0 = 3 + len(notes) + 1
 lg.cell(r0, 1, "Colores de encabezado").font = Font(name=ARIAL, bold=True, size=10)
-for j, (n, key) in enumerate([("SIGES", S), ("Pacamara", P), ("Ambos sistemas", A)], 1):
+for j, (n, key) in enumerate([("SIGES", S), ("Pacamara", P), ("Ambos sistemas", A), ("Interno (solo equipo)", "Interno")], 1):
     cell = lg.cell(r0 + j, 1, n)
     cell.fill = PatternFill("solid", fgColor=fills[key])
     cell.font = Font(name=ARIAL, size=10)
-tr = r0 + 5
+tr = r0 + 6
 hd = ["Nº", "Columna (Matrícula)", "Paso / sección", "Sistema", "Obligatorio en", "Campo en SIGES", "Campo en Pacamara", "Valores / formato", "Nota"]
 for i, h in enumerate(hd, 1):
     cell = lg.cell(tr, i, h)

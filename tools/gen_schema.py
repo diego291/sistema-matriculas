@@ -6,11 +6,11 @@ exec(src, ns)
 C, CAT, EQUIV = ns["C"], ns["CAT"], ns["EQUIV"]
 
 NUM = {"Est - Personas emigradas", "Est - Dormitorios", "Est - Distancia al centro (km)", "Est - Personas que viven con el estudiante"}
-LONG = {"Resp - Observaciones", "Ingreso - Observaciones", "Est - Medicamentos"}
+LONG = {"Resp - Observaciones", "Ingreso - Observaciones", "Est - Medicamentos", "Matrícula - Observaciones"}
 UPPER = re.compile(r"(nombre|apellido)", re.I)
 cols = []
 for name, group, system, req, siges, pac, fmt, note, ex in C:
-    label = re.sub(r"^(Est|Resp|Ingreso) - ", "", name)
+    label = re.sub(r"^(Est|Resp|Ingreso|Matrícula) - ", "", name)
     if fmt in CAT: kind, cat = "list", fmt
     elif fmt == "date": kind, cat = "date", None
     elif fmt == "id":

@@ -87,6 +87,7 @@ td.actions{text-align:right}
 .badge{font-size:10px;font-weight:700;border-radius:4px;padding:1px 5px;letter-spacing:.03em}
 .b-SIGES{background:var(--siges);color:var(--siges-i)}
 .b-Pacamara{background:var(--pac);color:var(--pac-i)}
+.b-Interno{background:#ececec;color:#444}
 .b-Ambos{background:var(--both);color:var(--both-i)}
 .hint{color:var(--muted);font-size:12px;margin-top:3px}
 .err{color:var(--bad);font-size:12px;margin-top:3px;min-height:0}
@@ -111,3 +112,10 @@ td.actions{text-align:right}
 .form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .note{color:var(--muted);font-size:13px}
 .upper{text-transform:uppercase}
+
+.obs{background:var(--card);border:1px solid #f0d9a8;border-left:4px solid #e0a526;border-radius:12px;padding:12px 16px;margin-bottom:14px}
+.obs h3{font-size:14px;margin-bottom:6px}
+.obs .chips{margin:6px 0 0}
+.obs .chip{font-size:12px}
+.obs .field{margin:0}
+.obs .badge,.obs .hint{display:none}
