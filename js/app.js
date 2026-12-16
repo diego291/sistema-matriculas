@@ -1237,7 +1237,7 @@
       }
       function applyOnly() {
         const miss = new Set(missingOf(rec).map(m => m.key)), hasId = EST_IDS.some(k => trim(d[k]));
-        els.forEach((el, k) => { const hide = ui.rapidOnly && ((BYKEY[k].req && !miss.has(k)) || (EST_IDS.includes(k) && hasId)); el.hidden = hide || !visible(BYKEY[k], d); });
+        els.forEach((el, k) => { const hide = ui.rapidOnly && !miss.has(k) && !(EST_IDS.includes(k) && !hasId && !d[SINNIE]); el.hidden = hide || !visible(BYKEY[k], d); });
       }
       function afterRapid(c) { after(c); paintState(); }
       only.addEventListener('change', () => { ui.rapidOnly = only.checked; applyOnly(); paintState(); });

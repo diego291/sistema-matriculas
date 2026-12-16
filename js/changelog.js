@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161959';
+window.APP_VERSION = '202612162012';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Llenado rápido: «Ver solo lo que falta»', items: [
+    'Con «Ver solo lo que falta» activo ya no se quedan visibles el segundo nombre y apellido ni otros campos opcionales: solo aparece lo que realmente falta.'] },
   { fecha: '16/12/2026', titulo: 'Arreglo: ya no se pisan los datos al actualizar', items: [
     'El correo automático ya no reescribe ni sube registros al abrir o actualizar la página. Solo se pone en pantalla al abrir la ficha y se guarda cuando se edita; cuenta como lleno para «Completado» y va en los datos del script.'] },
   { fecha: '16/12/2026', titulo: 'Ctrl + Enter para completar', items: [
