@@ -1144,6 +1144,18 @@
         to === 'Est' ? h('label', { class: 'note', style: 'display:flex;gap:8px;align-items:center;margin:8px 0' }, both, 'Copiarla también al responsable') : null, list));
     }
     function backToList() { releaseLock(); ui.view = 'list'; ui.id = null; render(); }
+    ui.ctrlEnter = () => {
+      if (!$('#modal').hidden) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      setTimeout(() => {
+        touch(rec); savedEl.textContent = 'Guardado';
+        const miss = missingOf(rec);
+        if (!miss.length) { finishToList('✔ Matrícula completada: ' + (listName(d) || 'alumno') + '. Guardado.'); return; }
+        toast(`Faltan ${miss.length} obligatorios. Primero: ${miss[0].label.replace(/^(Est|Resp|Ingreso) - /, '')}`, 5000);
+        const el = $('#view').querySelector('.missing:not([hidden]) input, .missing:not([hidden]) select, .missing:not([hidden]) textarea');
+        if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+      }, 60);
+    };
     function finishToList(msg) { backToList(); window.scrollTo({ top: 0 }); toast(msg, 4500); }
 
     function obsBox() {
@@ -1361,6 +1373,7 @@
   }
 
   document.addEventListener('click', e => { if (ui.openMs && !e.target.closest('.ms')) { ui.openMs = ''; document.querySelectorAll('.ms[open]').forEach(d => { d.open = false; }); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && ui.view === 'form' && ui.ctrlEnter) { e.preventDefault(); ui.ctrlEnter(); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.openMs) { ui.openMs = ''; document.querySelectorAll('.ms[open]').forEach(d => { d.open = false; }); } });
   // ---------- arranque ----------
   $('#btnConfig').addEventListener('click', openConfig);

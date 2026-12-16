@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161952';
+window.APP_VERSION = '202612161956';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Ctrl + Enter para completar', items: [
+    'En la ficha del alumno, Ctrl + Enter guarda: si los obligatorios están llenos, sale «Matrícula completada» y vuelve a la lista; si falta algo, avisa cuántos faltan y se pone en el primero.'] },
   { fecha: '16/12/2026', titulo: 'Correo del responsable obligatorio', items: [
     'El correo del responsable ahora es obligatorio (ficha rápida, nuevo ingreso y cuenta para «Completado»). El teléfono 1 del responsable ya lo era.'] },
   { fecha: '16/12/2026', titulo: 'Correo automático', items: [
