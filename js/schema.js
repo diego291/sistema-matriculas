@@ -1946,6 +1946,90 @@ window.SCHEMA = {
    "note": "Solo para el equipo (documentos pendientes, avisos). No se envía a SIGES ni a Pacamara.",
    "example": "",
    "upper": false
+  },
+  {
+   "key": "Matrícula - Tipo de ingreso",
+   "label": "Tipo de ingreso",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "list",
+   "catalog": "TIPO_INGRESO",
+   "note": "Continuidad = ya estudiaba aquí; Nuevo ingreso = primera vez en el centro.",
+   "example": "Continuidad",
+   "upper": false
+  },
+  {
+   "key": "Matrícula - Origen",
+   "label": "Origen",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "list",
+   "catalog": "ORIGEN",
+   "note": "De dónde vino el registro (base de Pacamara, SIGES o digitado como nuevo).",
+   "example": "Pacamara",
+   "upper": false
+  },
+  {
+   "key": "Matrícula - Estado SIGES",
+   "label": "Estado SIGES",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "list",
+   "catalog": "ESTADO_SIGES",
+   "note": "Resultado del cruce con SIGES (matrícula abierta del centro).",
+   "example": "",
+   "upper": false
+  },
+  {
+   "key": "Matrícula - Documentos físicos",
+   "label": "Documentos físicos",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "list",
+   "catalog": "DOCS_FISICOS",
+   "note": "Se marca al comparar este registro con el expediente físico.",
+   "example": "Pendiente",
+   "upper": false
+  },
+  {
+   "key": "Matrícula - Fecha verificación",
+   "label": "Fecha verificación",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "date",
+   "catalog": null,
+   "note": "",
+   "example": "",
+   "upper": false
+  },
+  {
+   "key": "Matrícula - Verificado por",
+   "label": "Verificado por",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "text",
+   "catalog": null,
+   "note": "",
+   "example": "",
+   "upper": false
   }
  ],
  "groups": [
@@ -2167,6 +2251,27 @@ window.SCHEMA = {
    "Ama de Casa",
    "Empresario",
    "Profesional autónomo"
+  ],
+  "TIPO_INGRESO": [
+   "Continuidad",
+   "Nuevo ingreso",
+   "Traslado",
+   "Reingreso"
+  ],
+  "ORIGEN": [
+   "Pacamara",
+   "SIGES",
+   "Nuevo ingreso"
+  ],
+  "ESTADO_SIGES": [
+   "Matrícula abierta en SIGES",
+   "No aparece en SIGES",
+   "Por revisar"
+  ],
+  "DOCS_FISICOS": [
+   "Pendiente",
+   "Verificado completo",
+   "Verificado con faltantes"
   ],
   "NIVEL": [
    "Educación Inicial",

@@ -8,6 +8,9 @@
   const BYKEY = Object.fromEntries(COLS.map(c => [c.key, c]));
   const STEPS = S.groups.filter(g => !g.startsWith('Interno'));
   const OBS = 'Matrícula - Observaciones';
+  const V = { tipo: 'Matrícula - Tipo de ingreso', origen: 'Matrícula - Origen', siges: 'Matrícula - Estado SIGES', docs: 'Matrícula - Documentos físicos', fecha: 'Matrícula - Fecha verificación', por: 'Matrícula - Verificado por' };
+  const DOCS_OK = 'Verificado completo', DOCS_FALTA = 'Verificado con faltantes';
+  const isVerified = d => d[V.docs] === DOCS_OK || d[V.docs] === DOCS_FALTA;
   const DOC_CHIPS = ['Falta partida de nacimiento', 'Falta DUI del responsable', 'Falta foto', 'Falta certificado de promoción', 'Falta NIE', 'Falta constancia de conducta'];
   const LS = { rec: 'matricula.records.v1', cfg: 'matricula.config.v1', q: 'matricula.queue.v1' };
 
@@ -305,6 +308,29 @@
     view.replaceChildren(ui.view === 'form' && rec$(ui.id) ? formView(rec$(ui.id)) : listView());
   }
 
+  const today = () => { const t = new Date(); return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`; };
+  function operator() {
+    if (!cfg.operator) { const n = (prompt('¿Quién verifica? (tu nombre, queda registrado en cada matrícula)') || '').trim(); if (!n) return ''; cfg.operator = n; saveCfg(); }
+    return cfg.operator;
+  }
+  function setVerified(rec, estado) {
+    const who = operator(); if (!who) return false;
+    rec.data[V.docs] = estado; rec.data[V.fecha] = today(); rec.data[V.por] = who; touch(rec); return true;
+  }
+  function printSheet(rows) {
+    if (!rows.length) return toast('No hay estudiantes en el filtro actual.');
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const titulo = ['Ciclo', 'Grado', 'Sección'].map((n, i) => { const k = ['ciclo', 'grado', 'sec'][i]; return ui.f[k].size ? `${n}: ${[...ui.f[k]].join(', ')}` : ''; }).filter(Boolean).join(' · ') || 'Todos los estudiantes';
+    const chk = ['Partida', 'DUI resp.', 'Foto', 'Certif.', 'Conducta', 'NIE ok'];
+    const body = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(fullName(r.data))}</td><td>${esc(r.data['Est - NIE'])}</td><td>${esc(r.data['Ingreso - Grado'])} ${esc(r.data['Ingreso - Sección'])}</td><td>${esc(trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '')}</td><td>${esc(r.data['Resp - DUI'])}</td>${chk.map(() => '<td class="c">☐</td>').join('')}<td>${esc(r.data[V.siges] === 'Matrícula abierta en SIGES' ? 'SIGES ✓' : r.data[V.siges] === 'No aparece en SIGES' ? 'No en SIGES' : '')}</td><td></td></tr>`).join('');
+    const w = window.open('', '_blank');
+    if (!w) return toast('El navegador bloqueó la ventana. Permite ventanas emergentes para imprimir.');
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>Hoja de verificación</title><style>body{font:12px Arial;margin:14px}h1{font-size:16px;margin:0}p{margin:2px 0 8px;color:#444}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:3px 5px}th{background:#eee;font-size:11px}td.c{text-align:center;width:42px}@media print{.np{display:none}}</style>
+<button class="np" onclick="print()">Imprimir</button><h1>Hoja de verificación de matrícula 2027 · 11674 Complejo Educativo Dr. Humberto Romero Alvergue</h1><p>${esc(titulo)} · ${rows.length} estudiantes · ${today()}</p>
+<table><thead><tr><th>#</th><th>Estudiante</th><th>NIE</th><th>Grado / sección</th><th>Responsable</th><th>DUI resp.</th>${chk.map(c => `<th>${c}</th>`).join('')}<th>SIGES</th><th>Notas</th></tr></thead><tbody>${body}</tbody></table>`);
+    w.document.close();
+  }
+
   function listView() {
     const total = records.length;
     const done = records.filter(r => !missingOf(r).length).length;
@@ -326,12 +352,21 @@
     const ciclos = optsOf(d => cicloOf(d), 'ciclo', byGrade);
     const grados = optsOf(d => gradoOf(d), 'grado', byGrade);
     const secs = optsOf(d => seccOf(d), 'sec', (x, y) => x.localeCompare(y, 'es'));
+    const nieCount = new Map(); records.forEach(r => { const n = trim(r.data['Est - NIE']); if (n) nieCount.set(n, (nieCount.get(n) || 0) + 1); });
+    const dupNie = new Set([...nieCount].filter(([, c]) => c > 1).map(([n]) => n));
     const q = ui.search.toLowerCase();
     const rows = records.filter(r => {
       if (!pass(r.data)) return false;
       if (ui.status === 'obs' && !trim(r.data[OBS])) return false;
       if (ui.status === 'ok' && missingOf(r).length) return false;
       if (ui.status === 'falta' && !missingOf(r).length) return false;
+      if (ui.status === 'vpend' && isVerified(r.data)) return false;
+      if (ui.status === 'vok' && r.data[V.docs] !== DOCS_OK) return false;
+      if (ui.status === 'vfalta' && r.data[V.docs] !== DOCS_FALTA) return false;
+      if (ui.status === 'sg_si' && r.data[V.siges] !== 'Matrícula abierta en SIGES') return false;
+      if (ui.status === 'sg_no' && r.data[V.siges] === 'Matrícula abierta en SIGES') return false;
+      if (ui.status === 'nuevo' && r.data[V.tipo] !== 'Nuevo ingreso') return false;
+      if (ui.status === 'dup' && !dupNie.has(trim(r.data['Est - NIE']))) return false;
       if (!q) return true;
       return [fullName(r.data), r.data['Est - NIE'], r.data['Resp - DUI'], fullName(r.data, 'Resp'), r.data[OBS]].join(' ').toLowerCase().includes(q);
     }).sort((a, b) => fullName(a.data).localeCompare(fullName(b.data), 'es'));
@@ -357,17 +392,32 @@
     const cicSel = multi('ciclo', 'Ciclo', ciclos), graSel = multi('grado', 'Grado', grados), secSel = multi('sec', 'Sección', secs);
     const anyF = F.ciclo.size || F.grado.size || F.sec.size;
     const clr = anyF ? h('button', { class: 'btn ghost', onclick: () => { F.ciclo.clear(); F.grado.clear(); F.sec.clear(); render(); } }, 'Quitar filtros') : null;
-    const stSel = h('select', {}, [['', 'Todos los estados'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Completos']].map(([v, t]) => h('option', { value: v }, t)));
+    const stSel = h('select', {}, [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['sg_si', 'Con matrícula abierta en SIGES'], ['sg_no', 'Sin matrícula abierta en SIGES'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Datos completos']].map(([v, t]) => h('option', { value: v }, t)));
     stSel.value = ui.status; stSel.addEventListener('change', () => { ui.status = stSel.value; render(); });
 
+    ui.visible = rows;
+    function avance() {
+      const m = new Map();
+      records.forEach(r => { const g = gradoOf(r.data); const e = m.get(g) || { t: 0, v: 0 }; e.t++; if (isVerified(r.data)) e.v++; m.set(g, e); });
+      const list = [...m.entries()].sort((a, b) => byGrade(a[0], b[0]));
+      const det = h('details', { class: 'avance' }, h('summary', {}, 'Avance de verificación por grado'),
+        h('div', { class: 'avgrid' }, list.map(([g, e]) => h('div', { class: 'avrow', onclick: () => { F.grado.clear(); F.grado.add(g); render(); } },
+          h('span', {}, g), h('div', { class: 'bar' }, h('i', { style: `width:${e.t ? Math.round(100 * e.v / e.t) : 0}%` })), h('em', {}, `${e.v}/${e.t}`)))));
+      det.open = !!ui.avOpen; det.addEventListener('toggle', () => { ui.avOpen = det.open; });
+      return det;
+    }
     const table = h('table', {},
-      h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Estado', 'Observaciones', ''].map(t => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'SIGES', 'Físico', 'Observaciones', ''].map(t => h('th', {}, t)))),
       h('tbody', {}, rows.map(r => {
         const miss = missingOf(r);
         return h('tr', { class: 'row', onclick: () => openRec(r.id) },
-          h('td', {}, fullName(r.data)), h('td', {}, r.data['Est - NIE'] || '—'), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
+          h('td', {}, fullName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
           h('td', {}, trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '—'),
           h('td', {}, miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length}`) : h('span', { class: 'tag ok' }, 'Completo')),
+          h('td', {}, r.data[V.siges] === 'Matrícula abierta en SIGES' ? h('span', { class: 'tag ok' }, 'Sí') : r.data[V.siges] === 'No aparece en SIGES' ? h('span', { class: 'tag bad' }, 'No') : '—'),
+          h('td', {}, isVerified(r.data)
+            ? h('span', { class: 'tag ' + (r.data[V.docs] === DOCS_OK ? 'ok' : 'bad'), title: `${r.data[V.docs]}\n${r.data[V.fecha] || ''} ${r.data[V.por] || ''}` }, r.data[V.docs] === DOCS_OK ? '✔ Completo' : '✔ Faltantes')
+            : h('button', { class: 'btn small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar')),
           h('td', { title: trim(r.data[OBS]) }, trim(r.data[OBS]) ? h('span', { class: 'tag bad' }, '📝 ' + (trim(r.data[OBS]).split('\n')[0].slice(0, 34) + (trim(r.data[OBS]).length > 34 ? '…' : ''))) : '—'),
           h('td', { class: 'actions' },
             h('button', { class: 'btn ghost small', title: 'Duplicar (mismo responsable y domicilio)', onclick: e => { e.stopPropagation(); dupRec(r.id); } }, 'Duplicar'),
@@ -380,14 +430,22 @@
         h('div', { class: 'stat' }, h('b', {}, String(total)), h('span', {}, 'Estudiantes')),
         h('div', { class: 'stat' }, h('b', {}, String(done)), h('span', {}, 'Completos')),
         h('div', { class: 'stat' }, h('b', {}, String(total - done)), h('span', {}, 'Con faltantes')),
-        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => trim(r.data[OBS])).length)), h('span', {}, 'Con observaciones'))),
-      h('div', { class: 'toolbar' }, search, cicSel, graSel, secSel, stSel, clr, h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
+        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => trim(r.data[OBS])).length)), h('span', {}, 'Con observaciones')),
+        h('div', { class: 'stat' }, h('b', {}, `${records.filter(r => isVerified(r.data)).length}`), h('span', {}, 'Verificados en físico')),
+        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => !isVerified(r.data)).length)), h('span', {}, 'Por verificar')),
+        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => r.data[V.tipo] === 'Nuevo ingreso').length)), h('span', {}, 'Nuevos ingresos'))),
+      avance(),
+      h('div', { class: 'toolbar' }, search, cicSel, graSel, secSel, stSel, clr,
+        h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
+        h('button', { class: 'btn ghost', onclick: () => newRec({ [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }) }, '+ Nuevo ingreso'),
+        h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
+      h('div', { class: 'note', style: 'margin:-4px 0 8px' }, `${rows.length} de ${total} estudiantes en el filtro.`),
       rows.length ? h('div', { class: 'table-wrap' }, table)
         : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
   }
 
-  function newRec() {
-    const r = { id: uid(), updated: now(), data: newData() };
+  function newRec(extra) {
+    const r = { id: uid(), updated: now(), data: Object.assign(newData(), extra || {}) };
     records.push(r); touch(r);
     openRec(r.id);
   }
@@ -537,6 +595,20 @@
       return h('div', { class: 'obs' }, h('h3', {}, 'Observaciones de esta matrícula'), f, chips);
     }
 
+    function valBox() {
+      const keys = [V.tipo, V.origen, V.siges, V.docs, V.fecha, V.por];
+      const box = h('div', { class: 'obs val' }, h('h3', {}, 'Verificación contra expediente físico'));
+      const grid = h('div', { class: 'valgrid' });
+      const repaint = () => { grid.replaceChildren(...keys.map(k => field(BYKEY[k], d, () => { touch(rec); savedEl.textContent = 'Guardado'; }))); };
+      repaint();
+      const mark = (estado) => h('button', { class: 'btn' + (estado === DOCS_OK ? '' : ' ghost'), type: 'button', onclick: () => { if (setVerified(rec, estado)) { repaint(); toast('Marcado: ' + estado); } } }, estado === DOCS_OK ? '✔ Expediente completo y coincide' : '✔ Verificado, faltan documentos');
+      box.append(grid, h('div', { class: 'valbtns' }, mark(DOCS_OK), mark(DOCS_FALTA)),
+        h('div', { class: 'hint' }, 'Si faltan documentos, anótalos en Observaciones. Al verificar se guarda tu nombre y la fecha.'));
+      const dupN = trim(d['Est - NIE']) && records.some(x => x.id !== rec.id && trim(x.data['Est - NIE']) === trim(d['Est - NIE']));
+      if (dupN) box.append(h('div', { class: 'warn' }, '⚠ Hay otro registro con este mismo NIE. Revisa que no esté duplicado.'));
+      return box;
+    }
+
     paintNav(); paintMain();
     ui.autoPrev = { Est: autoName('Est', d), Resp: autoName('Resp', d) };
     return h('div', {},
@@ -545,21 +617,23 @@
         h('div', { class: 'tools' }, savedEl,
           h('button', { class: 'btn ghost', onclick: backToList }, '← Lista'),
           h('button', { class: 'btn', onclick: () => { backToList(); newRec(); } }, 'Guardar y nuevo'))),
-      obsBox(),
+      obsBox(), valBox(),
       h('div', { class: 'layout' }, navEl, panel));
   }
 
   // ---------- CSV ----------
   const csvCell = v => { v = v == null ? '' : String(v); return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   function exportCsv() {
-    if (!records.length) return toast('No hay registros para exportar.');
+    const F = ui.f, filtered = F.ciclo.size || F.grado.size || F.sec.size || ui.status || ui.search;
+    const src = filtered && ui.visible && ui.view === 'list' ? ui.visible : records;
+    if (!src.length) return toast('No hay registros para exportar.');
     const head = ['Nº', ...COLS.map(c => c.key)];
     const lines = [head.map(csvCell).join(',')];
-    records.forEach((r, i) => lines.push([i + 1, ...COLS.map(c => r.data[c.key] || '')].map(csvCell).join(',')));
+    src.forEach((r, i) => lines.push([i + 1, ...COLS.map(c => r.data[c.key] || '')].map(csvCell).join(',')));
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `matricula_${new Date().toISOString().slice(0, 10)}.csv` });
     document.body.append(a); a.click(); a.remove();
-    toast(`Exportados ${records.length} registros.`);
+    toast(`Exportados ${src.length} registros${src === records ? '' : ' (solo el filtro actual)'}.`);
   }
   function parseCsv(text) {
     text = text.replace(/^﻿/, '');

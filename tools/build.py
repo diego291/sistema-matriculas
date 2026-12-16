@@ -169,6 +169,12 @@ add("Ingreso - Provisional", g, S, "", "Provisional", "", "SINO", "", "No")
 add("Ingreso - Observaciones", g, S, "", "Observaciones", "", TXT, "", "")
 g = "Interno · Observaciones"
 add("Matrícula - Observaciones", g, "Interno", "", "", "", TXT, "Solo para el equipo (documentos pendientes, avisos). No se envía a SIGES ni a Pacamara.", "")
+add("Matrícula - Tipo de ingreso", g, "Interno", "", "", "", "TIPO_INGRESO", "Continuidad = ya estudiaba aquí; Nuevo ingreso = primera vez en el centro.", "Continuidad")
+add("Matrícula - Origen", g, "Interno", "", "", "", "ORIGEN", "De dónde vino el registro (base de Pacamara, SIGES o digitado como nuevo).", "Pacamara")
+add("Matrícula - Estado SIGES", g, "Interno", "", "", "", "ESTADO_SIGES", "Resultado del cruce con SIGES (matrícula abierta del centro).", "")
+add("Matrícula - Documentos físicos", g, "Interno", "", "", "", "DOCS_FISICOS", "Se marca al comparar este registro con el expediente físico.", "Pendiente")
+add("Matrícula - Fecha verificación", g, "Interno", "", "", "", DATE, "", "")
+add("Matrícula - Verificado por", g, "Interno", "", "", "", TXT, "", "")
 
 # =================== Libro
 wb = Workbook()
