@@ -28,7 +28,15 @@ Formulario web para registrar la matrícula **una sola vez** con todos los campo
 2. Abre la dirección que GitHub te da.
 
 ### 3. Conectarlas
-En la web: **Configuración** → pega la URL y el código → **Guardar**. El estado arriba debe decir **Sincronizado**. Cada persona que use la web debe hacer este paso en su navegador.
+La URL del script y la sede educativa ya vienen escritas en `js/config.js`. El **código de acceso** no se guarda en el repositorio (la web es pública): se entrega con un enlace privado.
+
+Envía a cada persona (por WhatsApp o correo, nunca publicado) este enlace, cambiando `CODIGO` por el `TOKEN` de `Code.gs`:
+
+```
+https://diego291.github.io/sistema-matriculas/#k=CODIGO
+```
+
+Al abrirlo una vez, el código queda guardado en ese navegador y desaparece de la barra de direcciones; después basta con la dirección normal. El estado arriba debe decir **Sincronizado**.
 
 ## Uso diario
 
@@ -50,6 +58,7 @@ En la web: **Configuración** → pega la URL y el código → **Guardar**. El e
 | Ruta | Para qué |
 |---|---|
 | `index.html`, `css/`, `js/app.js` | La aplicación (sin dependencias ni compilación) |
+| `js/config.js` | URL del script y valores fijos del centro (sede educativa) |
 | `js/schema.js` | Campos, catálogos y equivalencias SIGES ↔ Pacamara |
 | `apps-script/Code.gs` | API que lee y escribe la hoja de Google |
 | `plantilla/` | Plantilla de Excel equivalente |

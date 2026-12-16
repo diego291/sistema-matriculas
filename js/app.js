@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const S = window.SCHEMA;
+  const APP = window.APP_CONFIG || {};
   const COLS = S.columns;
   const BYKEY = Object.fromEntries(COLS.map(c => [c.key, c]));
   const LS = { rec: 'matricula.records.v1', cfg: 'matricula.config.v1', q: 'matricula.queue.v1' };
@@ -33,6 +34,16 @@
   // ---------- estado ----------
   let records = load(LS.rec, []);
   let cfg = Object.assign({ url: '', token: '', defaults: {} }, load(LS.cfg, {}));
+  if (!cfg.url && APP.url) cfg.url = APP.url;
+  // Enlace de acceso: https://…/#k=CODIGO guarda el código en este navegador y lo quita de la barra de direcciones.
+  (function readKeyFromLink() {
+    const m = location.hash.match(/[#&]k=([^&]+)/);
+    if (!m) return;
+    cfg.token = decodeURIComponent(m[1]);
+    store(LS.cfg, cfg);
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => toast('Código de acceso guardado en este navegador.'), 300);
+  })();
   let queue = Object.assign({ up: [], del: [] }, load(LS.q, {}));
   const ui = { autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', sec: '' };
   const saveRecords = debounce(() => store(LS.rec, records), 250);
@@ -48,7 +59,7 @@
     'Resp - Naturalizado': 'No', 'Resp - Etnia': 'No Aplica', 'Resp - Tiene discapacidad': 'No',
     'Ingreso - Provisional': 'No', 'Ingreso - Año lectivo': String(new Date().getFullYear() + 1),
   };
-  const newData = () => Object.assign({}, BASE_DEFAULTS, cfg.defaults);
+  const newData = () => Object.assign({}, BASE_DEFAULTS, APP.defaults || {}, cfg.defaults);
 
   // ---------- reglas ----------
   const SHOW_IF = {
