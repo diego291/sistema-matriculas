@@ -1,0 +1,526 @@
+/* Matrícula SIGES + Pacamara · app web sin servidor propio.
+   Datos: navegador (localStorage) + hoja de Google (Apps Script) si está configurada. */
+(() => {
+  'use strict';
+  const S = window.SCHEMA;
+  const COLS = S.columns;
+  const BYKEY = Object.fromEntries(COLS.map(c => [c.key, c]));
+  const LS = { rec: 'matricula.records.v1', cfg: 'matricula.config.v1', q: 'matricula.queue.v1' };
+
+  // ---------- utilidades ----------
+  const $ = (s, el = document) => el.querySelector(s);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === false || v == null) continue;
+      if (k === 'class') el.className = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'html') el.innerHTML = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+    return el;
+  }
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('No se pudo guardar en el navegador: ' + e.message); } };
+  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+  const now = () => new Date().toISOString();
+  const trim = v => (v == null ? '' : String(v).trim());
+  let toastT;
+  function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), ms); }
+
+  // ---------- estado ----------
+  let records = load(LS.rec, []);
+  let cfg = Object.assign({ url: '', token: '', defaults: {} }, load(LS.cfg, {}));
+  let queue = Object.assign({ up: [], del: [] }, load(LS.q, {}));
+  const ui = { autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', sec: '' };
+  const saveRecords = debounce(() => store(LS.rec, records), 250);
+  const saveQueue = () => store(LS.q, queue);
+  const saveCfg = () => store(LS.cfg, cfg);
+
+  // ---------- valores por defecto ----------
+  const BASE_DEFAULTS = {
+    'Est - Nacionalidad': 'Salvadoreña', 'Est - Naturalizado': 'No', 'Est - Estado familiar': 'Soltero', 'Est - Etnia': 'No Aplica',
+    'Est - Estado persona': 'Vive', 'Est - Tipo teléfono': 'Movil', 'Est - Tiene discapacidad': 'No', 'Est - Embarazo': 'No',
+    'Est - Tiene hijos': 'No', 'Est - Retornado': 'No', 'Est - Trabaja': 'No',
+    'Resp - Es familiar': 'Sí', 'Resp - Estado persona': 'Vive', 'Resp - Tipo teléfono': 'Movil', 'Resp - Nacionalidad': 'Salvadoreña',
+    'Resp - Naturalizado': 'No', 'Resp - Etnia': 'No Aplica', 'Resp - Tiene discapacidad': 'No',
+    'Ingreso - Provisional': 'No', 'Ingreso - Año lectivo': String(new Date().getFullYear() + 1),
+  };
+  const newData = () => Object.assign({}, BASE_DEFAULTS, cfg.defaults);
+
+  // ---------- reglas ----------
+  const SHOW_IF = {
+    'Est - Partida año': d => d['Est - Presenta partida'] === 'Sí',
+    'Est - Partida número': d => d['Est - Presenta partida'] === 'Sí',
+    'Est - Partida folio': d => d['Est - Presenta partida'] === 'Sí',
+    'Est - Partida libro': d => d['Est - Presenta partida'] === 'Sí',
+    'Est - Partida complemento': d => d['Est - Presenta partida'] === 'Sí',
+    'Est - Partida departamento': d => d['Est - Presenta partida'] === 'Sí',
+    'Est - Partida municipio': d => d['Est - Presenta partida'] === 'Sí',
+    'Est - Fecha probable parto': d => d['Est - Embarazo'] === 'Sí',
+    'Est - Medicamentos': d => d['Est - Toma medicamento permanente'] === 'Sí',
+    'Est - Compañía de internet': d => d['Est - Internet residencial'] === 'Sí',
+    'Est - Ocupación': d => d['Est - Trabaja'] === 'Sí',
+  };
+  const visible = (c, d) => !SHOW_IF[c.key] || SHOW_IF[c.key](d);
+  const sysVisible = c => ui.sys === 'all' || c.system === 'Ambos' || c.system === ui.sys;
+  const EST_IDS = ['Est - NIE', 'Est - NUI', 'Est - DUI', 'Est - Otra identificación'];
+  const NAME_RE = /(Primer|Segundo|Tercer) (nombre|apellido)|Nombre en partida/;
+  const isUpper = c => c.kind === 'text' && NAME_RE.test(c.key);
+
+  const autoName = (p, d) => ['Primer nombre', 'Segundo nombre', 'Tercer nombre', 'Primer apellido', 'Segundo apellido', 'Tercer apellido']
+    .map(n => trim(d[p + ' - ' + n])).filter(Boolean).join(' ');
+  const fullName = (d, p = 'Est') => autoName(p, d) || '(sin nombre)';
+
+  function errorOf(c, v) {
+    v = trim(v);
+    if (!v) return '';
+    if (c.kind === 'dui' && !/^\d{8}-\d$/.test(v)) return 'Formato ########-# (ej. 01234567-8)';
+    if (c.kind === 'tel' && !/^\d{8}$/.test(v)) return 'El teléfono lleva 8 dígitos';
+    if (c.kind === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return 'Correo no válido';
+    if (c.kind === 'date') {
+      const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) return 'Fecha no válida';
+      const dt = new Date(+m[3], +m[2] - 1, +m[1]);
+      if (dt.getMonth() !== +m[2] - 1 || dt.getDate() !== +m[1]) return 'Fecha no válida';
+      if (c.key.endsWith('Fecha nacimiento') && dt > new Date()) return 'La fecha no puede ser futura';
+    }
+    if (c.kind === 'num' && (isNaN(+v) || +v < 0)) return 'Número no válido';
+    return '';
+  }
+
+  function missingOf(rec) {
+    const d = rec.data, out = [];
+    if (!EST_IDS.some(k => trim(d[k]))) out.push({ group: S.groups[0], label: 'Identificación del estudiante (NIE, NUI, DUI u otra)', key: EST_IDS[0] });
+    for (const c of COLS) {
+      if (!c.req || !visible(c, d)) continue;
+      if (!trim(d[c.key])) out.push({ group: c.group, label: c.key, key: c.key });
+    }
+    for (const c of COLS) if (errorOf(c, d[c.key])) out.push({ group: c.group, label: c.key + ' (formato)', key: c.key });
+    return out;
+  }
+  const secOf = d => [trim(d['Ingreso - Grado']), trim(d['Ingreso - Sección'])].filter(Boolean).join(' ');
+
+  // ---------- almacenamiento / sincronización ----------
+  const rec$ = id => records.find(r => r.id === id);
+  function touch(rec) {
+    rec.updated = now();
+    saveRecords();
+    if (!queue.up.includes(rec.id)) { queue.up.push(rec.id); saveQueue(); }
+    flushSoon();
+  }
+  function setStatus(kind, text) {
+    const el = $('#syncStatus');
+    el.className = 'pill pill-' + kind;
+    el.textContent = text;
+  }
+  const configured = () => !!(cfg.url && cfg.token);
+  const pendingCount = () => queue.up.length + queue.del.length;
+  function refreshStatus() {
+    if (!configured()) return setStatus('off', 'Solo local');
+    setStatus(pendingCount() ? 'busy' : 'ok', pendingCount() ? `Pendiente (${pendingCount()})` : 'Sincronizado');
+  }
+
+  async function api(action, payload = {}) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 45000);
+    try {
+      const res = await fetch(cfg.url, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal,
+        body: JSON.stringify(Object.assign({ token: cfg.token, action }, payload)),
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Error de la hoja');
+      return json;
+    } finally { clearTimeout(t); }
+  }
+
+  let flushing = false;
+  async function flush() {
+    if (!configured() || flushing || !pendingCount()) return refreshStatus();
+    flushing = true; setStatus('busy', 'Guardando…');
+    try {
+      if (queue.del.length) { const ids = queue.del.slice(); await api('deleteMany', { ids }); queue.del = queue.del.filter(i => !ids.includes(i)); saveQueue(); }
+      while (queue.up.length) {
+        const ids = queue.up.slice(0, 40);
+        const recs = ids.map(rec$).filter(Boolean).map(r => ({ id: r.id, updated: r.updated, data: r.data }));
+        if (recs.length) await api('upsertMany', { records: recs });
+        queue.up = queue.up.filter(i => !ids.includes(i)); saveQueue();
+      }
+      refreshStatus();
+    } catch (e) {
+      setStatus('bad', 'Sin conexión: se guardará luego');
+      console.warn(e);
+    } finally { flushing = false; }
+  }
+  const flushSoon = debounce(flush, 1500);
+
+  async function pull(showToast) {
+    if (!configured()) { if (showToast) toast('Configura la hoja de Google primero (Configuración).'); return; }
+    setStatus('busy', 'Sincronizando…');
+    try {
+      await api('init', { columns: COLS.map(c => c.key) });
+      const { records: remote } = await api('list');
+      const qdel = new Set(queue.del), local = new Map(records.map(r => [r.id, r]));
+      let added = 0, updated = 0;
+      for (const rr of remote) {
+        if (qdel.has(rr.id)) continue;
+        const lr = local.get(rr.id);
+        if (!lr) { records.push({ id: rr.id, updated: rr.updated, data: rr.data }); added++; }
+        else if ((rr.updated || '') > (lr.updated || '') && !queue.up.includes(rr.id)) { lr.data = rr.data; lr.updated = rr.updated; updated++; }
+      }
+      const rids = new Set(remote.map(r => r.id));
+      for (const lr of records) if (!rids.has(lr.id) && !queue.up.includes(lr.id)) queue.up.push(lr.id);
+      saveQueue(); store(LS.rec, records);
+      await flush();
+      render();
+      if (showToast) toast(`Sincronizado: ${added} nuevos, ${updated} actualizados.`);
+    } catch (e) {
+      setStatus('bad', 'No se pudo conectar');
+      if (showToast) toast('No se pudo conectar: ' + e.message, 6000);
+    }
+  }
+
+  // ---------- modal ----------
+  function openModal(title, body) { $('#modalTitle').textContent = title; const b = $('#modalBody'); b.replaceChildren(body); $('#modal').hidden = false; }
+  function closeModal() { $('#modal').hidden = true; }
+  $('#modalClose').addEventListener('click', closeModal);
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+  // ---------- campos ----------
+  const toISO = v => { const m = trim(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+  const fromISO = v => { const m = trim(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+  const maskDui = v => { const d = v.replace(/\D/g, '').slice(0, 9); return d.length > 8 ? d.slice(0, 8) + '-' + d.slice(8) : d; };
+
+  /** Crea un campo. `data` es el objeto que se edita; `after(c)` se llama tras cada cambio. */
+  function field(c, data, after) {
+    const val = data[c.key] ?? '';
+    let input;
+    const id = 'f-' + c.key.replace(/\W+/g, '_');
+    if (c.kind === 'list') {
+      input = h('select', { id }, h('option', { value: '' }, '— elegir —'), S.catalogs[c.catalog].map(o => h('option', { value: o }, o)));
+      input.value = val;
+      if (val && input.value !== val) { input.append(h('option', { value: val }, val)); input.value = val; }
+    } else if (c.kind === 'long') {
+      input = h('textarea', { id, rows: 2 }); input.value = val;
+    } else if (c.kind === 'date') {
+      input = h('input', { id, type: 'date' }); input.value = toISO(val);
+    } else if (c.kind === 'num') {
+      input = h('input', { id, type: 'number', min: 0, step: 'any', inputmode: 'decimal' }); input.value = val;
+    } else {
+      input = h('input', { id, type: c.kind === 'email' ? 'email' : 'text', autocomplete: 'off' });
+      if (c.kind === 'tel') { input.inputMode = 'numeric'; input.maxLength = 8; }
+      if (c.kind === 'id') input.inputMode = 'numeric';
+      if (c.kind === 'dui') { input.inputMode = 'numeric'; input.maxLength = 10; input.placeholder = '########-#'; }
+      if (c.kind === 'date') input.placeholder = 'dd/mm/aaaa';
+      if (isUpper(c)) input.classList.add('upper');
+      input.value = val;
+    }
+    const err = h('div', { class: 'err' });
+    const wrap = h('div', { class: 'field' + (c.kind === 'long' ? ' wide' : ''), 'data-key': c.key });
+    const badge = h('span', { class: 'badge b-' + c.system, title: [c.siges && 'SIGES: ' + c.siges, c.pac && 'Pacamara: ' + c.pac].filter(Boolean).join('\n') }, c.system === 'Ambos' ? 'AMBOS' : c.system.toUpperCase());
+    wrap.append(h('label', { for: id }, c.label, c.req ? h('span', { class: 'req', title: 'Obligatorio en ' + c.req }, '*') : null, badge), input);
+    if (c.note) wrap.append(h('div', { class: 'hint' }, c.note));
+    wrap.append(err);
+
+    const commit = () => {
+      let v = input.value;
+      if (c.kind === 'date') v = fromISO(v);
+      else if (c.kind === 'dui') { v = maskDui(v); input.value = v; }
+      else if (c.kind === 'tel' || c.kind === 'id') { v = v.replace(/[^\d-]/g, ''); if (c.kind === 'tel') v = v.replace(/\D/g, ''); input.value = v; }
+      else if (isUpper(c)) v = v.toUpperCase();
+      data[c.key] = v.trim ? (c.kind === 'long' || c.kind === 'text' || c.kind === 'email' ? v : v.trim()) : v;
+      const e = errorOf(c, data[c.key]);
+      err.textContent = e; wrap.classList.toggle('invalid', !!e);
+      wrap.classList.remove('missing');
+      after && after(c, wrap);
+    };
+    input.addEventListener(c.kind === 'list' || c.kind === 'date' ? 'change' : 'input', commit);
+    input.addEventListener('blur', () => { if (isUpper(c) || c.kind === 'text') { input.value = input.value.replace(/\s+/g, ' ').trim(); commit(); } });
+    const e0 = errorOf(c, val);
+    if (e0) { err.textContent = e0; wrap.classList.add('invalid'); }
+    return wrap;
+  }
+
+  // ---------- vista: lista ----------
+  function render() {
+    refreshStatus();
+    const view = $('#view');
+    view.replaceChildren(ui.view === 'form' && rec$(ui.id) ? formView(rec$(ui.id)) : listView());
+  }
+
+  function listView() {
+    const total = records.length;
+    const done = records.filter(r => !missingOf(r).length).length;
+    const secs = [...new Set(records.map(r => secOf(r.data)).filter(Boolean))].sort();
+    const q = ui.search.toLowerCase();
+    const rows = records.filter(r => {
+      if (ui.sec && secOf(r.data) !== ui.sec) return false;
+      if (!q) return true;
+      return [fullName(r.data), r.data['Est - NIE'], r.data['Resp - DUI'], fullName(r.data, 'Resp')].join(' ').toLowerCase().includes(q);
+    }).sort((a, b) => fullName(a.data).localeCompare(fullName(b.data), 'es'));
+
+    const search = h('input', { type: 'search', placeholder: 'Buscar por nombre, NIE o DUI del responsable…', value: ui.search });
+    search.addEventListener('input', () => { ui.search = search.value; const pos = search.selectionStart; render(); const s = $('input[type=search]'); s.focus(); s.setSelectionRange(pos, pos); });
+    const secSel = h('select', {}, h('option', { value: '' }, 'Todas las secciones'), secs.map(s => h('option', { value: s }, s)));
+    secSel.value = ui.sec; secSel.addEventListener('change', () => { ui.sec = secSel.value; render(); });
+
+    const table = h('table', {},
+      h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Grado / sección', 'Responsable', 'Estado', ''].map(t => h('th', {}, t)))),
+      h('tbody', {}, rows.map(r => {
+        const miss = missingOf(r);
+        return h('tr', { class: 'row', onclick: () => openRec(r.id) },
+          h('td', {}, fullName(r.data)), h('td', {}, r.data['Est - NIE'] || '—'), h('td', {}, secOf(r.data) || '—'),
+          h('td', {}, trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '—'),
+          h('td', {}, miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length}`) : h('span', { class: 'tag ok' }, 'Completo')),
+          h('td', { class: 'actions' },
+            h('button', { class: 'btn ghost small', title: 'Duplicar (mismo responsable y domicilio)', onclick: e => { e.stopPropagation(); dupRec(r.id); } }, 'Duplicar'),
+            ' ',
+            h('button', { class: 'btn danger small', onclick: e => { e.stopPropagation(); delRec(r.id); } }, 'Borrar')));
+      })));
+
+    return h('div', {},
+      h('div', { class: 'stats' },
+        h('div', { class: 'stat' }, h('b', {}, String(total)), h('span', {}, 'Estudiantes')),
+        h('div', { class: 'stat' }, h('b', {}, String(done)), h('span', {}, 'Completos')),
+        h('div', { class: 'stat' }, h('b', {}, String(total - done)), h('span', {}, 'Con faltantes'))),
+      h('div', { class: 'toolbar' }, search, secSel, h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
+      rows.length ? h('div', { class: 'table-wrap' }, table)
+        : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
+  }
+
+  function newRec() {
+    const r = { id: uid(), updated: now(), data: newData() };
+    records.push(r); touch(r);
+    openRec(r.id);
+  }
+  function dupRec(id) {
+    const src = rec$(id); if (!src) return;
+    const drop = /^Est - (Primer nombre|Segundo nombre|Tercer nombre|Nombre en partida nacimiento|NIE|NUI|DUI|Otra identificación|Fecha nacimiento|Sexo|Correo electrónico|Presenta partida|Partida .*|Embarazo|Fecha probable parto)$/;
+    const d = Object.assign({}, src.data);
+    for (const k of Object.keys(d)) if (drop.test(k)) delete d[k];
+    const r = { id: uid(), updated: now(), data: Object.assign(newData(), d) };
+    records.push(r); touch(r); openRec(r.id);
+    toast('Duplicado: se copiaron apellidos, responsable, domicilio y datos del hogar.');
+  }
+  function delRec(id) {
+    const r = rec$(id); if (!r) return;
+    if (!confirm(`¿Borrar a ${fullName(r.data)}? Esto también lo quita de la hoja de Google.`)) return;
+    records = records.filter(x => x.id !== id);
+    queue.up = queue.up.filter(i => i !== id);
+    if (!queue.del.includes(id)) queue.del.push(id);
+    saveQueue(); store(LS.rec, records); flushSoon(); render();
+  }
+  function openRec(id) { ui.view = 'form'; ui.id = id; ui.step = 0; render(); window.scrollTo(0, 0); }
+
+  // ---------- vista: formulario ----------
+  function formView(rec) {
+    const d = rec.data;
+    const group = S.groups[ui.step];
+    const stepCols = () => COLS.filter(c => c.group === group);
+    const savedEl = h('span', { class: 'saved' }, 'Guardado');
+    const nameEl = h('h1', {}, fullName(d));
+
+    const navEl = h('div', { class: 'side' });
+    const panel = h('div', { class: 'panel' });
+    const main = panel;
+
+    function paintNav() {
+      const miss = missingOf(rec);
+      const byG = {}; miss.forEach(m => (byG[m.group] = (byG[m.group] || 0) + 1));
+      const children = [];
+      let lastTop = '';
+      S.groups.forEach((g, i) => {
+        const top = g.split(' · ')[0];
+        if (top !== lastTop) { children.push(h('h3', {}, top)); lastTop = top; }
+        const n = byG[g] || 0;
+        children.push(h('button', { class: 'step' + (i === ui.step ? ' active' : ''), onclick: () => { ui.step = i; render(); window.scrollTo(0, 0); } },
+          h('span', {}, g.split(' · ')[1] || g), h('span', { class: 'n' + (n ? '' : ' done') }, n ? String(n) : '✓')));
+      });
+      children.push(h('h3', {}, 'Mostrar campos de'));
+      children.push(h('div', { class: 'chips' }, [['all', 'Todos'], ['SIGES', 'SIGES'], ['Pacamara', 'Pacamara']].map(([k, t]) =>
+        h('button', { class: 'chip' + (ui.sys === k ? ' on' : ''), onclick: () => { ui.sys = k; render(); } }, t))));
+      const cb = h('input', { type: 'checkbox' }); cb.checked = ui.onlyMissing;
+      cb.addEventListener('change', () => { ui.onlyMissing = cb.checked; render(); });
+      children.push(h('label', { class: 'chk' }, cb, 'Solo lo que falta'));
+      children.push(h('div', { class: 'note', style: 'margin:8px 4px 0' }, miss.length ? `Faltan ${miss.length} datos obligatorios o por corregir.` : 'Todos los obligatorios están completos.'));
+      navEl.replaceChildren(...children);
+    }
+
+    const after = (c) => {
+      // nombre en partida automático
+      const m = c.key.match(/^(Est|Resp) - (Primer|Segundo|Tercer) (nombre|apellido)$/);
+      if (m) {
+        const pk = m[1] + ' - Nombre en partida nacimiento';
+        const target = main.querySelector(`[data-key="${CSS.escape(pk)}"] input`);
+        const was = d[pk] || '';
+        if (!was || was === ui.autoPrev[m[1]]) {
+          d[pk] = autoName(m[1], d); if (target) target.value = d[pk];
+        }
+        ui.autoPrev[m[1]] = autoName(m[1], d);
+      }
+      if (c.key === 'Resp - DUI') checkDuiReuse();
+      // visibilidad condicional
+      stepCols().forEach(cc => { const el = main.querySelector(`[data-key="${CSS.escape(cc.key)}"]`); if (el) el.hidden = !visible(cc, d); });
+      nameEl.textContent = fullName(d);
+      touch(rec); savedEl.textContent = 'Guardado'; paintNav();
+    };
+
+    function paintMain() {
+      const cols = stepCols().filter(c => sysVisible(c));
+      const miss = new Set(missingOf(rec).map(m => m.key));
+      const fields = cols.filter(c => !ui.onlyMissing || miss.has(c.key)).map(c => {
+        const f = field(c, d, after);
+        f.hidden = !visible(c, d);
+        if (miss.has(c.key) && c.req && !trim(d[c.key])) f.classList.add('missing');
+        return f;
+      });
+      const tools = [];
+      if (group === 'Responsable · Identificación') tools.push(h('button', { class: 'btn ghost', onclick: pickResp }, 'Usar un responsable ya registrado'));
+      if (group === 'Responsable · Contacto y dirección') tools.push(h('button', { class: 'btn ghost', onclick: copyAddress }, 'Copiar dirección del estudiante'));
+      if (group === 'Estudiante · Identificación') tools.push(h('span', { class: 'note' }, 'SIGES exige al menos una identificación del estudiante.'));
+      const lead = { 'Datos de ingreso': 'Estos campos se pueden fijar para todos en Configuración.' }[group] || '';
+      panel.replaceChildren(...[
+        h('h2', {}, group),
+        lead ? h('p', { class: 'lead' }, lead) : null,
+        tools.length ? h('div', { class: 'tools' }, tools) : null,
+        fields.length ? h('div', { class: 'grid' }, fields) : h('p', { class: 'note' }, ui.onlyMissing ? 'Aquí no falta nada.' : 'No hay campos de este sistema en esta sección.'),
+        h('div', { class: 'nav-bottom' },
+          h('button', { class: 'btn ghost', disabled: ui.step === 0, onclick: () => { ui.step--; render(); window.scrollTo(0, 0); } }, '← Anterior'),
+          ui.step < S.groups.length - 1
+            ? h('button', { class: 'btn', onclick: () => { ui.step++; render(); window.scrollTo(0, 0); } }, 'Siguiente →')
+            : h('button', { class: 'btn', onclick: backToList }, 'Terminar')),
+      ].filter(Boolean));
+    }
+
+    function checkDuiReuse() {
+      const dui = trim(d['Resp - DUI']);
+      panel.querySelectorAll('.banner').forEach(b => b.remove());
+      if (!/^\d{8}-\d$/.test(dui)) return;
+      const other = records.find(r => r.id !== rec.id && trim(r.data['Resp - DUI']) === dui && trim(r.data['Resp - Primer nombre']));
+      if (!other || trim(d['Resp - Primer nombre'])) return;
+      const box = main.querySelector('[data-key="Resp - DUI"]');
+      if (box) box.append(h('div', { class: 'banner' }, `Este DUI ya está registrado: ${fullName(other.data, 'Resp')}.`,
+        h('button', { class: 'btn small', onclick: () => { applyResp(other); } }, 'Copiar sus datos')));
+    }
+    function applyResp(src) {
+      for (const k of Object.keys(src.data)) if (k.startsWith('Resp - ')) d[k] = src.data[k];
+      touch(rec); closeModal(); render(); toast('Datos del responsable copiados.');
+    }
+    function pickResp() {
+      const seen = new Map();
+      records.forEach(r => { if (r.id !== rec.id && trim(r.data['Resp - Primer nombre'])) { const k = trim(r.data['Resp - DUI']) || fullName(r.data, 'Resp'); if (!seen.has(k)) seen.set(k, r); } });
+      const list = h('div', { class: 'list-pick' });
+      const filt = h('input', { type: 'search', placeholder: 'Buscar responsable…' });
+      const paint = () => {
+        const q = filt.value.toLowerCase();
+        const items = [...seen.values()].filter(r => !q || (fullName(r.data, 'Resp') + ' ' + (r.data['Resp - DUI'] || '')).toLowerCase().includes(q));
+        list.replaceChildren(...(items.length ? items.map(r => h('button', { onclick: () => applyResp(r) }, fullName(r.data, 'Resp'), ' ', h('small', {}, r.data['Resp - DUI'] || 'sin DUI'))) : [h('div', { class: 'empty' }, 'Sin responsables registrados todavía.')]));
+      };
+      filt.addEventListener('input', paint); paint();
+      openModal('Elegir responsable', h('div', {}, filt, list));
+    }
+    function copyAddress() {
+      const pairs = [['Zona', 'Zona'], ['Departamento residencia', 'Departamento'], ['Municipio residencia', 'Municipio'], ['Distrito', 'Distrito'], ['Cantón', 'Cantón'], ['Caserío', 'Caserío'], ['Tipo calle', 'Tipo calle'], ['Dirección', 'Dirección']];
+      pairs.forEach(([a, b]) => { const v = d['Est - ' + a]; if (v) d['Resp - ' + b] = v; });
+      touch(rec); render(); toast('Dirección copiada.');
+    }
+    function backToList() { ui.view = 'list'; ui.id = null; render(); }
+
+    paintNav(); paintMain();
+    ui.autoPrev = { Est: autoName('Est', d), Resp: autoName('Resp', d) };
+    return h('div', {},
+      h('div', { class: 'form-head' },
+        h('div', {}, nameEl, h('div', { class: 'who' }, [secOf(d), d['Est - NIE'] && 'NIE ' + d['Est - NIE']].filter(Boolean).join(' · ') || 'Nuevo registro')),
+        h('div', { class: 'tools' }, savedEl,
+          h('button', { class: 'btn ghost', onclick: backToList }, '← Lista'),
+          h('button', { class: 'btn', onclick: () => { backToList(); newRec(); } }, 'Guardar y nuevo'))),
+      h('div', { class: 'layout' }, navEl, panel));
+  }
+
+  // ---------- CSV ----------
+  const csvCell = v => { v = v == null ? '' : String(v); return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  function exportCsv() {
+    if (!records.length) return toast('No hay registros para exportar.');
+    const head = ['Nº', ...COLS.map(c => c.key)];
+    const lines = [head.map(csvCell).join(',')];
+    records.forEach((r, i) => lines.push([i + 1, ...COLS.map(c => r.data[c.key] || '')].map(csvCell).join(',')));
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: `matricula_${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.append(a); a.click(); a.remove();
+    toast(`Exportados ${records.length} registros.`);
+  }
+  function parseCsv(text) {
+    text = text.replace(/^﻿/, '');
+    const first = text.split(/\r?\n/, 1)[0];
+    const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === sep) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(r => r.some(c => trim(c)));
+  }
+  function importCsv(text) {
+    const rows = parseCsv(text);
+    if (rows.length < 2) return toast('El CSV no tiene datos.');
+    const head = rows[0].map(trim);
+    const idx = head.map(n => (BYKEY[n] ? n : null));
+    if (!idx.some(Boolean)) return toast('Las columnas no coinciden con la plantilla.');
+    let n = 0;
+    for (const r of rows.slice(1)) {
+      if (trim(r[0]).toUpperCase() === 'EJEMPLO') continue;
+      const data = {};
+      idx.forEach((k, i) => { if (k && trim(r[i])) data[k] = trim(r[i]); });
+      if (!Object.keys(data).length) continue;
+      const rec = { id: uid(), updated: now(), data }; records.push(rec); touch(rec); n++;
+    }
+    store(LS.rec, records); render(); toast(`Importados ${n} registros.`);
+  }
+
+  // ---------- configuración ----------
+  function openConfig() {
+    const url = h('input', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec', value: cfg.url });
+    const token = h('input', { type: 'password', placeholder: 'Código de acceso (TOKEN del script)', value: cfg.token, autocomplete: 'off' });
+    const defs = Object.assign({}, cfg.defaults);
+    const defFields = COLS.filter(c => c.group === 'Datos de ingreso' && c.key !== 'Ingreso - Observaciones').map(c => field(c, defs));
+    const body = h('div', {},
+      h('h3', {}, 'Hoja de Google'),
+      h('p', { class: 'note' }, 'Pega la URL de la implementación del script (Apps Script) y el código de acceso. Sin esto, los datos se guardan solo en este navegador.'),
+      h('div', { class: 'grid' }, h('div', { class: 'field wide' }, h('label', {}, 'URL de la aplicación web'), url), h('div', { class: 'field wide' }, h('label', {}, 'Código de acceso'), token)),
+      h('h3', { style: 'margin-top:18px' }, 'Datos de ingreso para los registros nuevos'),
+      h('p', { class: 'note' }, 'Lo que pongas aquí se llena solo en cada estudiante nuevo (sede, nivel, año lectivo, grado, sección…).'),
+      h('div', { class: 'grid' }, defFields),
+      h('div', { class: 'form-actions' },
+        h('button', { class: 'btn', onclick: async () => {
+          cfg.url = trim(url.value); cfg.token = trim(token.value);
+          cfg.defaults = Object.fromEntries(Object.entries(defs).filter(([, v]) => trim(v)));
+          saveCfg(); closeModal(); refreshStatus();
+          if (configured()) await pull(true); else toast('Guardado (solo local).');
+        } }, 'Guardar'),
+        h('button', { class: 'btn ghost', onclick: closeModal }, 'Cancelar'),
+        h('button', { class: 'btn ghost', onclick: async () => {
+          cfg.url = trim(url.value); cfg.token = trim(token.value);
+          try { await api('init', { columns: COLS.map(c => c.key) }); toast('Conexión correcta.'); } catch (e) { toast('Falló: ' + e.message, 6000); }
+        } }, 'Probar conexión')));
+    openModal('Configuración', body);
+  }
+
+  // ---------- arranque ----------
+  $('#btnConfig').addEventListener('click', openConfig);
+  $('#btnExport').addEventListener('click', exportCsv);
+  $('#btnSync').addEventListener('click', () => pull(true));
+  $('#btnImport').addEventListener('click', () => $('#fileCsv').click());
+  $('#fileCsv').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) importCsv(await f.text()); });
+  window.addEventListener('online', flushSoon);
+  window.addEventListener('beforeunload', () => store(LS.rec, records));
+  render();
+  if (configured()) pull(false);
+})();

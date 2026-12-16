@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrícula · SIGES + Pacamara</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <strong>Matrícula</strong>
+    <span class="sub">SIGES + Pacamara</span>
+  </div>
+  <div class="top-actions">
+    <span id="syncStatus" class="pill pill-off" title="Estado de la hoja de Google">Solo local</span>
+    <button id="btnSync" class="btn ghost" title="Traer y enviar cambios">Sincronizar</button>
+    <button id="btnImport" class="btn ghost">Importar CSV</button>
+    <button id="btnExport" class="btn ghost">Exportar CSV</button>
+    <button id="btnConfig" class="btn ghost">Configuración</button>
+  </div>
+</header>
+
+<main id="view"></main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div class="modal-head"><h2 id="modalTitle"></h2><button class="btn ghost" id="modalClose" aria-label="Cerrar">✕</button></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
+<div id="toast" class="toast" hidden></div>
+
+<script src="js/schema.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

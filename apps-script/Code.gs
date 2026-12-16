@@ -1,0 +1,139 @@
+/**
+ * API de la hoja de matrícula (Google Apps Script).
+ * Se pega en la hoja de Google: Extensiones > Apps Script.
+ * La web guarda y lee los registros por aquí. Cada fila = un estudiante.
+ *
+ * 1) Cambia TOKEN por un código largo que solo conozca tu equipo.
+ * 2) Implementar > Nueva implementación > Aplicación web
+ *    Ejecutar como: Yo  |  Quién tiene acceso: Cualquier persona
+ * 3) Copia la URL (termina en /exec) y el TOKEN en Configuración de la web.
+ */
+const TOKEN = 'CAMBIA-ESTE-CODIGO';
+const SHEET_NAME = 'Matrícula';
+const FIXED = ['id', 'actualizado'];
+
+function doGet() {
+  return json_({ ok: true, mensaje: 'API de matrícula activa' });
+}
+
+function doPost(e) {
+  let out;
+  try {
+    const body = JSON.parse(e.postData.contents);
+    if (!body.token || body.token !== TOKEN) return json_({ ok: false, error: 'Código de acceso incorrecto' });
+    const lock = LockService.getScriptLock();
+    lock.waitLock(25000);
+    try {
+      out = handle_(body);
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    out = { ok: false, error: String(err) };
+  }
+  return json_(out);
+}
+
+function handle_(body) {
+  const sheet = getSheet_();
+  switch (body.action) {
+    case 'init':        return init_(sheet, body.columns || []);
+    case 'list':        return list_(sheet);
+    case 'upsertMany':  return upsertMany_(sheet, body.records || []);
+    case 'deleteMany':  return deleteMany_(sheet, body.ids || []);
+    default: return { ok: false, error: 'Acción desconocida' };
+  }
+}
+
+function getSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+}
+
+function headers_(sheet) {
+  const n = sheet.getLastColumn();
+  if (n < 1) return [];
+  return sheet.getRange(1, 1, 1, n).getValues()[0].map(String);
+}
+
+// Crea o completa la fila de encabezados: id, actualizado + columnas de la plantilla.
+function init_(sheet, columns) {
+  let h = headers_(sheet);
+  if (!h.length) h = FIXED.slice();
+  columns.forEach(function (c) { if (h.indexOf(c) < 0) h.push(c); });
+  sheet.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold').setBackground('#d9e2f3');
+  sheet.setFrozenRows(1);
+  sheet.setFrozenColumns(2);
+  // Texto plano para no perder ceros de NIE, DUI y teléfonos.
+  sheet.getRange(2, 1, Math.max(sheet.getMaxRows() - 1, 1), h.length).setNumberFormat('@');
+  return { ok: true, columnas: h.length };
+}
+
+function list_(sheet) {
+  const h = headers_(sheet);
+  const last = sheet.getLastRow();
+  if (!h.length || last < 2) return { ok: true, records: [] };
+  const rows = sheet.getRange(2, 1, last - 1, h.length).getValues();
+  const records = [];
+  rows.forEach(function (r) {
+    if (!r[0]) return;
+    const data = {};
+    for (let i = 2; i < h.length; i++) {
+      const v = r[i];
+      if (v !== '' && v !== null) data[h[i]] = String(v);
+    }
+    records.push({ id: String(r[0]), updated: String(r[1]), data: data });
+  });
+  return { ok: true, records: records };
+}
+
+function upsertMany_(sheet, records) {
+  if (!records.length) return { ok: true, guardados: 0 };
+  // Asegura que existan todas las columnas que llegan.
+  const need = {};
+  records.forEach(function (rec) { Object.keys(rec.data || {}).forEach(function (k) { need[k] = true; }); });
+  init_(sheet, Object.keys(need));
+  const h = headers_(sheet);
+  const last = sheet.getLastRow();
+  const idRows = {};
+  if (last >= 2) {
+    sheet.getRange(2, 1, last - 1, 1).getValues().forEach(function (r, i) { if (r[0]) idRows[String(r[0])] = i + 2; });
+  }
+  const toAppend = [];
+  records.forEach(function (rec) {
+    const row = h.map(function (name, i) {
+      if (i === 0) return rec.id;
+      if (i === 1) return rec.updated || new Date().toISOString();
+      const v = (rec.data || {})[name];
+      return v === undefined || v === null ? '' : String(v);
+    });
+    const at = idRows[rec.id];
+    if (at) {
+      sheet.getRange(at, 1, 1, h.length).setNumberFormat('@').setValues([row]);
+    } else {
+      toAppend.push(row);
+    }
+  });
+  if (toAppend.length) {
+    const start = Math.max(sheet.getLastRow(), 1) + 1;
+    sheet.getRange(start, 1, toAppend.length, h.length).setNumberFormat('@').setValues(toAppend);
+  }
+  return { ok: true, guardados: records.length };
+}
+
+function deleteMany_(sheet, ids) {
+  const last = sheet.getLastRow();
+  if (last < 2 || !ids.length) return { ok: true, borrados: 0 };
+  const set = {};
+  ids.forEach(function (i) { set[i] = true; });
+  const col = sheet.getRange(2, 1, last - 1, 1).getValues();
+  let borrados = 0;
+  for (let i = col.length - 1; i >= 0; i--) {
+    if (set[String(col[i][0])]) { sheet.deleteRow(i + 2); borrados++; }
+  }
+  return { ok: true, borrados: borrados };
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
