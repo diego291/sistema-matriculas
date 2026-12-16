@@ -1253,6 +1253,10 @@
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => copyAddress('Est', 'Resp') }, 'Copiar dirección del estudiante al responsable'),
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => pickAddress('Est') }, 'Copiar de otro alumno')]
       };
+      const idEst = () => { for (const [k, t] of [['Est - NIE', 'NIE'], ['Est - NUI', 'NUI'], ['Est - DUI', 'DUI'], ['Est - Otra identificación', 'Id']]) if (trim(d[k])) return `${t} ${trim(d[k])}`; return d[SINNIE] === 'Sí' ? 'sin NIE aún' : 'sin identificación'; };
+      const whoEst = () => `${fullName(d) || '(sin nombre)'} · ${idEst()}`;
+      const whoResp = () => `${fullName(d, 'Resp') || '(sin responsable)'} · ${trim(d['Resp - DUI']) ? 'DUI ' + trim(d['Resp - DUI']) : 'sin DUI'}`;
+      const WHO = { est: () => 'Alumno: ' + whoEst(), hog: () => 'Alumno: ' + whoEst(), ing: () => 'Alumno: ' + whoEst(), resp: () => 'Responsable: ' + whoResp(), dir: () => `Alumno: ${fullName(d) || '(sin nombre)'}  ·  Responsable: ${fullName(d, 'Resp') || '(sin responsable)'}` };
       const status = h('span', {});
       const missSet = () => new Set(missingOf(rec).map(m => m.key));
       const secEls = [];
@@ -1263,7 +1267,7 @@
         const main = h('div', { class: 'grid' }), extra = h('div', { class: 'grid' });
         const moreBtn = h('button', { class: 'linkbtn', type: 'button' });
         const det = h('details', { class: 'acc' });
-        const pill = h('span', { class: 'pill2' }), ico = h('span', { class: 'acc-i' });
+        const pill = h('span', { class: 'pill2' }), ico = h('span', { class: 'acc-i' }), who = h('span', { class: 'acc-who' });
         for (const c of cols) {
           const f = field(c, d, afterRapid); f.hidden = !visible(c, d); els.set(c.key, f);
           const isShown = miss0.has(c.key) || chg0.has(c.key) || A.shown.has(c.key) || (!prim && (!!c.req || c.key === 'Ingreso - Grado' || c.key === 'Ingreso - Sección')) || (S.k === 'est' && EST_IDS.includes(c.key) && !hasId0);
@@ -1276,11 +1280,11 @@
         const paintSec = (ed) => {
           const m = missSet(), n = keys.filter(k => m.has(k)).length;
           pill.className = 'pill2 ' + (n ? 'bad' : 'ok'); pill.textContent = (n ? `Falta${n > 1 ? 'n' : ''} ${n}` : 'Completo') + (ed ? ` · ${ed} editado${ed > 1 ? 's' : ''}` : ''); ico.textContent = n ? '⚠' : '✔'; ico.className = 'acc-i ' + (n ? 'bad' : 'ok');
-          paintMore();
+          who.textContent = WHO[S.k] ? WHO[S.k]() : ''; paintMore();
         };
         det.open = A.open[S.k] != null ? A.open[S.k] : keys.some(k => miss0.has(k));
         A.open[S.k] = det.open; det.addEventListener('toggle', () => { A.open[S.k] = det.open; });
-        det.append(h('summary', {}, ico, h('b', {}, S.title), pill),
+        det.append(h('summary', {}, ico, h('b', {}, S.title), who, pill),
           toolsOf[S.k] ? h('div', { class: 'rapid-tools acc-tools' }, toolsOf[S.k]()) : null, main, h('div', { class: 'acc-more' }, moreBtn), extra);
         secEls.push({ det, keys, paintSec, S, main, extra });
       }

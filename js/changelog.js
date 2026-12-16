@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162053';
+window.APP_VERSION = '202612162055';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Se ve a quién le llenas cada sección', items: [
+    'En la cabecera de cada sección del llenado rápido aparece el nombre completo y el NIE del alumno, o el nombre y DUI del responsable, según la sección.'] },
   { fecha: '16/12/2026', titulo: 'Secciones completas muestran lo obligatorio', items: [
     'Si una sección no tiene faltantes ni campos editados, ahora muestra sus campos obligatorios ya llenos (y grado y sección) en vez de quedar vacía; el resto sigue en «Ver los demás campos».'] },
   { fecha: '16/12/2026', titulo: 'Campos editados se quedan marcados', items: [
