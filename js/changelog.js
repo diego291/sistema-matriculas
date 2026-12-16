@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161935';
+window.APP_VERSION = '202612161940';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Casilla «Aún no tiene NIE»', items: [
+    'En la ficha del estudiante (llenado rápido y paso Identificación) hay una casilla «Nuevo ingreso: aún no tiene NIE». Al marcarla ya no se exige identificación y el alumno puede quedar completado. Se guarda en una columna nueva «Matrícula - Sin NIE».'] },
   { fecha: '16/12/2026', titulo: 'Lista dividida: pendientes y completados', items: [
     'La lista se separa en dos grupos desplegables: «Pendientes de completar» (abierto) y «Completados» (cerrado), con su contador. Completado = todos los obligatorios llenos. Cada grupo sigue en orden alfabético y respeta los filtros.'] },
   { fecha: '16/12/2026', titulo: 'Al completar, vuelve a la lista', items: [

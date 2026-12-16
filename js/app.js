@@ -121,6 +121,7 @@
   };
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const byName = (a, b) => norm(listName(a.data)).localeCompare(norm(listName(b.data)), 'es');
+  const SINNIE = 'Matrícula - Sin NIE';
   const CARG = { siges: 'Matrícula - Cargado SIGES', pac: 'Matrícula - Cargado Pacamara' };
   const inSiges = d => d[V.siges] === 'Matrícula abierta en SIGES' || !!trim(d[CARG.siges]);
   const inPaca = d => !!trim(d['Ingreso - Sección actual (referencia)']) || !!trim(d[CARG.pac]);
@@ -181,7 +182,7 @@
       ['Est - Primer nombre', 'Est - Primer apellido', 'Ingreso - Grado'].forEach(k => { if (!trim(d[k])) out.push({ group: k.startsWith('Est') ? STEPS[0] : 'Datos de ingreso', label: k, key: k }); });
       return out;
     }
-    if (!EST_IDS.some(k => trim(d[k]))) out.push({ group: STEPS[0], label: 'Identificación del estudiante (NIE, NUI, DUI u otra)', key: EST_IDS[0] });
+    if (!EST_IDS.some(k => trim(d[k])) && d[SINNIE] !== 'Sí') out.push({ group: STEPS[0], label: 'Identificación del estudiante (NIE, NUI, DUI u otra)', key: EST_IDS[0] });
     for (const c of COLS) {
       if (!c.req || !visible(c, d)) continue;
       if (!trim(d[c.key])) out.push({ group: c.group, label: c.key, key: c.key });
@@ -1015,6 +1016,11 @@
         h('div', {}, h('b', {}, '¿Es este alumno? '), listName(b.data), h('span', { class: 'note' }, ' · ' + [b._n && 'NIE ' + b._n, b.data['Est - Fecha nacimiento']].filter(Boolean).join(' · ')), h('div', { class: 'note' }, 'Ya está en la base de Pacamara. Puedes cargar todos sus datos.')),
         h('button', { class: 'btn small', onclick: () => loadFromBase(b) }, 'Cargar sus datos'))));
     }
+    const sinNieBox = (cb) => {
+      const i = h('input', { type: 'checkbox' }); i.checked = d[SINNIE] === 'Sí';
+      i.addEventListener('change', () => { if (i.checked) d[SINNIE] = 'Sí'; else delete d[SINNIE]; touch(rec); savedEl.textContent = 'Guardado'; if (cb) cb(); else paintNav(); });
+      return h('label', { class: 'sinnie', title: 'Para nuevo ingreso sin NIE todavía: deja de pedirse la identificación y el alumno puede quedar completado.' }, i, ' Nuevo ingreso: aún no tiene NIE');
+    };
     const after = (c) => {
       suggest(c);
       // nombre en partida automático
@@ -1048,7 +1054,7 @@
       if (group === 'Responsable · Identificación') tools.push(h('button', { class: 'btn ghost', onclick: pickResp }, 'Usar un responsable ya registrado'));
       if (group === 'Responsable · Contacto y dirección') tools.push(h('button', { class: 'btn ghost', onclick: () => copyAddress('Est', 'Resp') }, 'Copiar dirección del estudiante'), h('button', { class: 'btn ghost', onclick: () => pickAddress('Resp') }, 'Copiar de otro alumno'));
       if (group === 'Estudiante · Dirección') tools.push(h('button', { class: 'btn ghost', onclick: () => copyAddress('Resp', 'Est') }, 'Copiar dirección del responsable'), h('button', { class: 'btn ghost', onclick: () => pickAddress('Est') }, 'Copiar de otro alumno (hermano o vecino)'));
-      if (group === 'Estudiante · Identificación') tools.push(h('span', { class: 'note' }, 'SIGES exige al menos una identificación del estudiante.'));
+      if (group === 'Estudiante · Identificación') tools.push(h('span', { class: 'note' }, 'SIGES exige al menos una identificación del estudiante.'), sinNieBox());
       const lead = { 'Datos de ingreso': 'Estos campos se pueden fijar para todos en Configuración.' }[group] || '';
       panel.replaceChildren(...[
         h('h2', {}, group),
@@ -1215,6 +1221,7 @@
           h('span', { class: 'sp' }),
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.full = true; render(); } }, 'Ficha completa por pasos')),
         sect('Estudiante', pick('Est'), [
+          sinNieBox(() => { paintState(); applyOnly(); }),
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => copyAddress('Resp', 'Est') }, 'Copiar dirección del responsable'),
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => pickAddress('Est') }, 'Copiar de otro alumno')]),
         sect('Responsable', pick('Resp'), [

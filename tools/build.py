@@ -184,6 +184,7 @@ add("Matrícula - Doc Conducta", g, "Interno", "", "", "", "DOC", "Documento: Co
 add("Matrícula - Doc NIE", g, "Interno", "", "", "", "DOC", "Documento: NIE (copia).", "")
 add("Matrícula - Cargado SIGES", g, "Interno", "", "", "", TXT, "Fecha y quién lo cargó en SIGES (se llena con el botón).", "")
 add("Matrícula - Cargado Pacamara", g, "Interno", "", "", "", TXT, "Fecha y quién lo cargó en Pacamara (se llena con el botón).", "")
+add("Matrícula - Sin NIE", g, "Interno", "", "", "", TXT, "Alumno de nuevo ingreso que aún no tiene NIE (se marca con la casilla).", "")
 
 # =================== Libro
 wb = Workbook()

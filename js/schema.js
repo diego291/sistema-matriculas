@@ -2156,6 +2156,20 @@ window.SCHEMA = {
    "note": "Fecha y quién lo cargó en Pacamara (se llena con el botón).",
    "example": "",
    "upper": false
+  },
+  {
+   "key": "Matrícula - Sin NIE",
+   "label": "Sin NIE",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "text",
+   "catalog": null,
+   "note": "Alumno de nuevo ingreso que aún no tiene NIE (se marca con la casilla).",
+   "example": "",
+   "upper": false
   }
  ],
  "groups": [
