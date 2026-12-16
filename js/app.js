@@ -1118,6 +1118,7 @@
         to === 'Est' ? h('label', { class: 'note', style: 'display:flex;gap:8px;align-items:center;margin:8px 0' }, both, 'Copiarla también al responsable') : null, list));
     }
     function backToList() { releaseLock(); ui.view = 'list'; ui.id = null; render(); }
+    function finishToList(msg) { backToList(); window.scrollTo({ top: 0 }); toast(msg, 4500); }
 
     function obsBox() {
       const c = BYKEY[OBS];
@@ -1143,7 +1144,7 @@
       const det = h('details', { class: 'valmore' }, h('summary', {}, 'Más detalles (tipo de ingreso, origen, estado SIGES…)'), h('div', { class: 'valgrid' }));
       const fillDet = () => det.querySelector('.valgrid').replaceChildren(...[V.tipo, V.origen, V.siges, V.docs, V.fecha, V.por].map(k => field(BYKEY[k], d, () => { touch(rec); savedEl.textContent = 'Guardado'; paint(); })));
       const save = () => { touch(rec); savedEl.textContent = 'Guardado'; paint(); };
-      const cargaBtn = (mark, name) => { const on = trim(d[mark]); return h('button', { class: 'btn' + (on ? '' : ' ghost'), type: 'button', title: on || '', onclick: () => { const who = operator(); if (!who) return; d[mark] = on ? '' : `${today()} · ${who}`; save(); } }, on ? `✔ Cargado en ${name}` : `Marcar cargado en ${name}`); };
+      const cargaBtn = (mark, name) => { const on = trim(d[mark]); return h('button', { class: 'btn' + (on ? '' : ' ghost'), type: 'button', title: on || '', onclick: () => { const who = operator(); if (!who) return; d[mark] = on ? '' : `${today()} · ${who}`; save(); if (!on && trim(d[CARG.siges]) && trim(d[CARG.pac])) finishToList('✔ Matrícula completada: ' + (listName(d) || 'alumno') + '. Cargado en SIGES y Pacamara.'); } }, on ? `✔ Cargado en ${name}` : `Marcar cargado en ${name}`); };
       function paint() {
         const body = [];
         if (nuevo) {
@@ -1157,7 +1158,7 @@
           const ok = d[V.docs] === DOCS_OK, falta = d[V.docs] === DOCS_FALTA;
           const mark = (estado) => h('button', { class: 'btn' + (estado === DOCS_OK ? '' : ' ghost'), type: 'button', onclick: () => {
             if (estado === DOCS_OK) { DOCS.forEach(([k]) => { if (!d[k]) d[k] = 'Recibido'; }); syncObsDocs(d); }
-            if (setVerified(rec, estado)) { paint(); if (ui.docsPaint) ui.docsPaint(); toast('Marcado: ' + estado); } } }, estado === DOCS_OK ? '✔ Expediente completo y coincide' : '✔ Verificado, faltan documentos');
+            if (setVerified(rec, estado)) { if (estado === DOCS_OK) finishToList('✔ Matrícula completada: ' + (listName(d) || 'alumno') + '. Guardado.'); else { paint(); if (ui.docsPaint) ui.docsPaint(); toast('Marcado: ' + estado); } } } }, estado === DOCS_OK ? '✔ Expediente completo y coincide' : '✔ Verificado, faltan documentos');
           body.push(h('h3', {}, 'Verificación contra expediente'),
             h('div', { class: 'valrow' }, h('span', {}, 'Estado'),
               ok || falta ? h('span', { class: 'pill2 ' + (ok ? 'ok' : 'warn') }, `${ok ? 'Verificado completo' : 'Verificado con faltantes'} · ${d[V.fecha] || ''} · ${d[V.por] || ''}`) : h('span', { class: 'pill2 warn' }, 'Pendiente de verificar')),

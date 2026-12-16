@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161925';
+window.APP_VERSION = '202612161926';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Al completar, vuelve a la lista', items: [
+    'Al marcar «Expediente completo y coincide» (o cargado en SIGES y Pacamara en nuevo ingreso) sale un mensaje de matrícula completada y se regresa al inicio de la lista, con los filtros de ciclo, grado y sección a la vista.'] },
   { fecha: '16/12/2026', titulo: 'Barra de búsqueda fija', items: [
     'La búsqueda y los filtros se quedan fijos arriba al bajar por la lista.'] },
   { fecha: '16/12/2026', titulo: 'Script de autollenado y marca de completados', items: [
