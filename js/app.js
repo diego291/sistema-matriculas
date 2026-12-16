@@ -965,13 +965,14 @@
       ].filter(Boolean));
     }
 
+    let rapidEl = null;
     function checkDuiReuse() {
       const dui = trim(d['Resp - DUI']);
-      panel.querySelectorAll('.banner').forEach(b => b.remove());
+      panel.querySelectorAll('.banner').forEach(b => b.remove()); if (rapidEl) rapidEl.querySelectorAll('.banner').forEach(b => b.remove());
       if (!/^\d{9}$/.test(dui)) return;
       const other = records.find(r => r.id !== rec.id && trim(r.data['Resp - DUI']) === dui && trim(r.data['Resp - Primer nombre']));
       if (!other || trim(d['Resp - Primer nombre'])) return;
-      const box = main.querySelector('[data-key="Resp - DUI"]');
+      const box = (rapidEl || main).querySelector('[data-key="Resp - DUI"]');
       if (box) box.append(h('div', { class: 'banner' }, `Este DUI ya está registrado: ${fullName(other.data, 'Resp')}.`,
         h('button', { class: 'btn small', onclick: () => { applyResp(other); } }, 'Copiar sus datos')));
     }
@@ -1060,6 +1061,49 @@
       return box;
     }
 
+    /** Llenado rápido: una sola página con lo obligatorio de SIGES y Pacamara. */
+    function rapidPanel() {
+      const SECOND = new Set(['Est - Segundo nombre', 'Est - Segundo apellido', 'Resp - Segundo nombre', 'Resp - Segundo apellido']);
+      const pick = pre => {
+        const out = pre === 'Est' ? [...EST_IDS] : [];
+        for (const c of COLS) if (c.key.startsWith(pre + ' - ') && (c.req || SECOND.has(c.key)) && !out.includes(c.key)) out.push(c.key);
+        return out;
+      };
+      const ING = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
+      const els = new Map();
+      const sect = (title, keys, tools) => {
+        const grid = h('div', { class: 'grid' }, keys.filter(k => BYKEY[k]).map(k => { const f = field(BYKEY[k], d, afterRapid); f.hidden = !visible(BYKEY[k], d); els.set(k, f); return f; }));
+        return h('div', { class: 'panel qk' }, h('div', { class: 'rapid-h' }, h('h3', {}, title), h('div', { class: 'rapid-tools' }, tools || null)), grid);
+      };
+      const status = h('span', {});
+      const only = h('input', { type: 'checkbox' }); only.checked = !!ui.rapidOnly;
+      function paintState() {
+        const miss = new Set(missingOf(rec).map(m => m.key)), n = missingOf(rec).length;
+        status.className = 'pill2 ' + (n ? 'bad' : 'ok'); status.textContent = n ? `Faltan ${n} obligatorios` : 'Obligatorios completos';
+        els.forEach((el, k) => { el.classList.toggle('missing', miss.has(k) && !!BYKEY[k].req && !trim(d[k])); });
+      }
+      function applyOnly() {
+        const miss = new Set(missingOf(rec).map(m => m.key)), hasId = EST_IDS.some(k => trim(d[k]));
+        els.forEach((el, k) => { const hide = ui.rapidOnly && ((BYKEY[k].req && !miss.has(k)) || (EST_IDS.includes(k) && hasId)); el.hidden = hide || !visible(BYKEY[k], d); });
+      }
+      function afterRapid(c) { after(c); paintState(); }
+      only.addEventListener('change', () => { ui.rapidOnly = only.checked; applyOnly(); paintState(); });
+      const wrap = h('div', {},
+        h('div', { class: 'rapid-bar' }, h('b', {}, 'Llenado rápido · solo lo obligatorio'), status,
+          h('label', { class: 'note', style: 'display:flex;gap:6px;align-items:center' }, only, 'Ver solo lo que falta'),
+          h('span', { class: 'sp' }),
+          h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.full = true; render(); } }, 'Ficha completa por pasos')),
+        sect('Estudiante', pick('Est'), [
+          h('button', { class: 'btn ghost small', type: 'button', onclick: () => copyAddress('Resp', 'Est') }, 'Copiar dirección del responsable'),
+          h('button', { class: 'btn ghost small', type: 'button', onclick: () => pickAddress('Est') }, 'Copiar de otro alumno')]),
+        sect('Responsable', pick('Resp'), [
+          h('button', { class: 'btn ghost small', type: 'button', onclick: pickResp }, 'Usar un responsable ya registrado'),
+          h('button', { class: 'btn ghost small', type: 'button', onclick: () => copyAddress('Est', 'Resp') }, 'Copiar dirección del estudiante')]),
+        sect('Grado y sección', ING),
+        obsBox());
+      rapidEl = wrap; paintState(); if (ui.rapidOnly) applyOnly();
+      return wrap;
+    }
     function quickPanel() {
       const keys = ['Est - Primer nombre', 'Est - Segundo nombre', 'Est - Primer apellido', 'Est - Segundo apellido', 'Est - NIE', 'Est - Fecha nacimiento', 'Est - Sexo',
         'Resp - Primer nombre', 'Resp - Primer apellido', 'Resp - Teléfono 1',
@@ -1084,11 +1128,12 @@
         h('div', { class: 'tools' }, savedEl,
           h('button', { class: 'btn ghost', title: 'Datos en el orden de SIGES y Pacamara, con botón copiar', onclick: () => openLoader(rec) }, '📋 Cargar en SIGES / Pacamara'),
           wide() && ui.rail === false ? h('button', { class: 'btn ghost', title: 'Mostrar la lista de alumnos a un lado', onclick: () => { ui.rail = true; render(); } }, '☰ Mostrar lista') : null,
+          !quick && ui.full ? h('button', { class: 'btn ghost', title: 'Una sola página con lo obligatorio', onclick: () => { ui.full = false; render(); } }, '⚡ Llenado rápido') : null,
           h('button', { class: 'btn ghost', onclick: backToList }, '← Lista'),
           h('button', { class: 'btn', onclick: () => { backToList(); newRec(); } }, 'Guardar y nuevo'))),
       h('div', { id: 'lockBar', class: 'warn', hidden: true }),
       matchEl,
-      quick ? quickPanel() : h('div', {}, obsBox(), h('div', { class: 'layout' }, navEl, panel)),
+      quick ? quickPanel() : !ui.full ? rapidPanel() : h('div', {}, obsBox(), h('div', { class: 'layout' }, navEl, panel)),
       valBox());
   }
 

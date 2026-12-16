@@ -1,6 +1,10 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161707';
+window.APP_VERSION = '202612161837';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Llenado rápido: solo lo obligatorio', items: [
+    'Al abrir un alumno ahora ves UNA sola página con solo los campos obligatorios de SIGES y Pacamara (estudiante, responsable, grado y sección), con los que faltan marcados.',
+    'Contador «Faltan N obligatorios» que baja mientras escribes, y casilla «Ver solo lo que falta» para esconder lo ya lleno.',
+    'Botones para copiar dirección y reutilizar responsable en la misma página. La ficha completa por pasos sigue disponible con «Ficha completa por pasos».'] },
   { fecha: '16/12/2026', titulo: 'Copiar direcciones sin volver a escribirlas', items: [
     'En «Estudiante · Dirección»: «Copiar dirección del responsable» y «Copiar de otro alumno» (hermano o vecino; salen primero los del mismo responsable o apellido).',
     'En «Responsable · Contacto y dirección»: «Copiar dirección del estudiante» y «Copiar de otro alumno».',
