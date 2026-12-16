@@ -98,6 +98,15 @@
 
   const autoName = (p, d) => ['Primer nombre', 'Segundo nombre', 'Tercer nombre', 'Primer apellido', 'Segundo apellido', 'Tercer apellido']
     .map(n => trim(d[p + ' - ' + n])).filter(Boolean).join(' ');
+  const listName = (d, p = 'Est') => {
+    const ap = [d[p + ' - Primer apellido'], d[p + ' - Segundo apellido'], d[p + ' - Tercer apellido']].map(trim).filter(Boolean).join(' ');
+    const no = [d[p + ' - Primer nombre'], d[p + ' - Segundo nombre'], d[p + ' - Tercer nombre']].map(trim).filter(Boolean).join(' ');
+    return ap || no ? (ap + (ap && no ? ', ' : '') + no) : '(sin nombre)';
+  };
+  const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const byName = (a, b) => norm(listName(a.data)).localeCompare(norm(listName(b.data)), 'es');
+  const inSiges = d => d[V.siges] === 'Matrícula abierta en SIGES';
+  const inPaca = d => !!trim(d['Ingreso - Sección actual (referencia)']);
   const fullName = (d, p = 'Est') => autoName(p, d) || '(sin nombre)';
 
   function errorOf(c, v) {
@@ -358,12 +367,12 @@
     const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const titulo = ['Ciclo', 'Grado', 'Sección'].map((n, i) => { const k = ['ciclo', 'grado', 'sec'][i]; return ui.f[k].size ? `${n}: ${[...ui.f[k]].join(', ')}` : ''; }).filter(Boolean).join(' · ') || 'Todos los estudiantes';
     const chk = ['Partida', 'DUI resp.', 'Foto', 'Certif.', 'Conducta', 'NIE ok'];
-    const body = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(fullName(r.data))}</td><td>${esc(r.data['Est - NIE'])}</td><td>${esc(r.data['Ingreso - Grado'])} ${esc(r.data['Ingreso - Sección'])}</td><td>${esc(trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '')}</td><td>${esc(r.data['Resp - DUI'])}</td>${chk.map(() => '<td class="c">☐</td>').join('')}<td>${esc(r.data[V.siges] === 'Matrícula abierta en SIGES' ? 'SIGES ✓' : r.data[V.siges] === 'No aparece en SIGES' ? 'No en SIGES' : '')}</td><td></td></tr>`).join('');
+    const body = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(listName(r.data))}</td><td>${esc(r.data['Est - NIE'])}</td><td>${esc(r.data['Ingreso - Grado'])} ${esc(r.data['Ingreso - Sección'])}</td><td>${esc(trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '')}</td><td>${esc(r.data['Resp - DUI'])}</td>${chk.map(() => '<td class="c">☐</td>').join('')}<td>${esc([inSiges(r.data) ? 'SIGES ✓' : 'SIGES ✗', inPaca(r.data) ? 'Pacamara ✓' : 'Pacamara ✗'].join(' · '))}</td><td></td></tr>`).join('');
     const w = window.open('', '_blank');
     if (!w) return toast('El navegador bloqueó la ventana. Permite ventanas emergentes para imprimir.');
     w.document.write(`<!doctype html><meta charset="utf-8"><title>Hoja de verificación</title><style>body{font:12px Arial;margin:14px}h1{font-size:16px;margin:0}p{margin:2px 0 8px;color:#444}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:3px 5px}th{background:#eee;font-size:11px}td.c{text-align:center;width:42px}@media print{.np{display:none}}</style>
 <button class="np" onclick="print()">Imprimir</button><h1>Hoja de verificación de matrícula 2027 · 11674 Complejo Educativo Dr. Humberto Romero Alvergue</h1><p>${esc(titulo)} · ${rows.length} estudiantes · ${today()}</p>
-<table><thead><tr><th>#</th><th>Estudiante</th><th>NIE</th><th>Grado / sección</th><th>Responsable</th><th>DUI resp.</th>${chk.map(c => `<th>${c}</th>`).join('')}<th>SIGES</th><th>Notas</th></tr></thead><tbody>${body}</tbody></table>`);
+<table><thead><tr><th>#</th><th>Estudiante</th><th>NIE</th><th>Grado / sección</th><th>Responsable</th><th>DUI resp.</th>${chk.map(c => `<th>${c}</th>`).join('')}<th>SIGES · Pacamara</th><th>Notas</th></tr></thead><tbody>${body}</tbody></table>`);
     w.document.close();
   }
 
@@ -399,13 +408,16 @@
       if (ui.status === 'vpend' && isVerified(r.data)) return false;
       if (ui.status === 'vok' && r.data[V.docs] !== DOCS_OK) return false;
       if (ui.status === 'vfalta' && r.data[V.docs] !== DOCS_FALTA) return false;
-      if (ui.status === 'sg_si' && r.data[V.siges] !== 'Matrícula abierta en SIGES') return false;
-      if (ui.status === 'sg_no' && r.data[V.siges] === 'Matrícula abierta en SIGES') return false;
+      if (ui.status === 'm_amb' && !(inSiges(r.data) && inPaca(r.data))) return false;
+      if (ui.status === 'm_alg' && !(inSiges(r.data) || inPaca(r.data))) return false;
+      if (ui.status === 'm_sg' && !(inSiges(r.data) && !inPaca(r.data))) return false;
+      if (ui.status === 'm_pa' && !(inPaca(r.data) && !inSiges(r.data))) return false;
+      if (ui.status === 'm_no' && (inSiges(r.data) || inPaca(r.data))) return false;
       if (ui.status === 'nuevo' && r.data[V.tipo] !== 'Nuevo ingreso') return false;
       if (ui.status === 'dup' && !dupNie.has(trim(r.data['Est - NIE']))) return false;
       if (!q) return true;
       return [fullName(r.data), r.data['Est - NIE'], r.data['Resp - DUI'], fullName(r.data, 'Resp'), r.data[OBS]].join(' ').toLowerCase().includes(q);
-    }).sort((a, b) => fullName(a.data).localeCompare(fullName(b.data), 'es'));
+    }).sort(byName);
 
     const search = h('input', { type: 'search', placeholder: 'Buscar por nombre, NIE o DUI del responsable…', value: ui.search });
     search.addEventListener('input', () => { ui.search = search.value; const pos = search.selectionStart; render(); const s = $('input[type=search]'); s.focus(); s.setSelectionRange(pos, pos); });
@@ -414,21 +426,28 @@
       const det = h('details', { class: 'ms' + (sel.size ? ' on' : '') });
       det.open = ui.openMs === key;
       det.addEventListener('toggle', () => { if (det.open) ui.openMs = key; else if (ui.openMs === key) ui.openMs = ''; });
+      const redo = () => { ui.openMs = key; render(); };
+      const box = h('input', { type: 'search', class: 'ms-q', placeholder: 'Buscar…', autocomplete: 'off' });
       const items = opts.map(([v, n]) => {
         const cb = h('input', { type: 'checkbox' }); cb.checked = sel.has(v);
-        cb.addEventListener('change', () => { cb.checked ? sel.add(v) : sel.delete(v); ui.openMs = key; render(); });
-        return h('label', { class: 'ms-opt' }, cb, h('span', {}, v), h('em', {}, String(n)));
+        cb.addEventListener('change', () => { cb.checked ? sel.add(v) : sel.delete(v); redo(); });
+        const l = h('label', { class: 'ms-opt' + (sel.has(v) ? ' sel' : '') + (n ? '' : ' zero'), 'data-t': norm(v) }, cb, h('span', {}, v), h('em', {}, String(n)));
+        return l;
       });
-      const all = h('button', { type: 'button', class: 'ms-all', onclick: e => { e.preventDefault(); opts.forEach(([v]) => sel.add(v)); ui.openMs = key; render(); } }, 'Marcar todo');
-      const none = h('button', { type: 'button', class: 'ms-all', onclick: e => { e.preventDefault(); sel.clear(); ui.openMs = key; render(); } }, 'Quitar');
-      det.append(h('summary', {}, sel.size ? `${title}: ${sel.size === 1 ? [...sel][0] : sel.size + ' elegidos'}` : `Todos: ${title.toLowerCase()}`),
-        h('div', { class: 'ms-pop' }, h('div', { class: 'ms-bar' }, all, none), ...items));
+      box.addEventListener('input', () => { const t = norm(box.value); items.forEach(l => { l.hidden = !!t && !l.dataset.t.includes(t); }); });
+      const all = h('button', { type: 'button', class: 'ms-all', onclick: e => { e.preventDefault(); items.forEach((l, i) => { if (!l.hidden) sel.add(opts[i][0]); }); redo(); } }, 'Marcar visibles');
+      const none = h('button', { type: 'button', class: 'ms-all', onclick: e => { e.preventDefault(); sel.clear(); redo(); } }, 'Quitar todo');
+      const label = sel.size ? `${title}: ${sel.size === 1 ? [...sel][0] : sel.size + ' elegidos'}` : `${title}: todos`;
+      det.append(h('summary', {}, label, sel.size ? h('span', { class: 'ms-n' }, String(sel.size)) : null),
+        h('div', { class: 'ms-pop' }, opts.length > 6 ? box : null, h('div', { class: 'ms-bar' }, all, none), ...items));
       return det;
     };
     const cicSel = multi('ciclo', 'Ciclo', ciclos), graSel = multi('grado', 'Grado', grados), secSel = multi('sec', 'Sección', secs);
     const anyF = F.ciclo.size || F.grado.size || F.sec.size;
+    const chipsRow = anyF ? h('div', { class: 'fchips' }, ['ciclo', 'grado', 'sec'].flatMap(k => [...F[k]].map(v =>
+      h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { F[k].delete(v); render(); } }, v, ' ✕')))) : null;
     const clr = anyF ? h('button', { class: 'btn ghost', onclick: () => { F.ciclo.clear(); F.grado.clear(); F.sec.clear(); render(); } }, 'Quitar filtros') : null;
-    const stSel = h('select', {}, [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['sg_si', 'Con matrícula abierta en SIGES'], ['sg_no', 'Sin matrícula abierta en SIGES'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Datos completos']].map(([v, t]) => h('option', { value: v }, t)));
+    const stSel = h('select', {}, [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Datos completos']].map(([v, t]) => h('option', { value: v }, t)));
     stSel.value = ui.status; stSel.addEventListener('change', () => { ui.status = stSel.value; render(); });
 
     ui.visible = rows;
@@ -443,14 +462,16 @@
       return det;
     }
     const table = h('table', {},
-      h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'SIGES', 'Físico', 'Observaciones', ''].map(t => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'Matriculado en', 'Físico', 'Observaciones', ''].map(t => h('th', {}, t)))),
       h('tbody', {}, rows.map(r => {
         const miss = missingOf(r);
         return h('tr', { class: 'row', onclick: () => openRec(r.id) },
-          h('td', {}, fullName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
+          h('td', {}, listName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
           h('td', {}, trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '—'),
           h('td', {}, miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length}`) : h('span', { class: 'tag ok' }, 'Completo')),
-          h('td', {}, r.data[V.siges] === 'Matrícula abierta en SIGES' ? h('span', { class: 'tag ok' }, 'Sí') : r.data[V.siges] === 'No aparece en SIGES' ? h('span', { class: 'tag bad' }, 'No') : '—'),
+          h('td', { class: 'mat' },
+            h('span', { class: 'pill ' + (inSiges(r.data) ? 'on' : 'off'), title: inSiges(r.data) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, 'SIGES'),
+            h('span', { class: 'pill ' + (inPaca(r.data) ? 'on' : 'off'), title: inPaca(r.data) ? 'Con sección asignada en Pacamara: ' + r.data['Ingreso - Sección actual (referencia)'] : 'Sin sección en Pacamara' }, 'Pacamara')),
           h('td', {}, isVerified(r.data)
             ? h('span', { class: 'tag ' + (r.data[V.docs] === DOCS_OK ? 'ok' : 'bad'), title: `${r.data[V.docs]}\n${r.data[V.fecha] || ''} ${r.data[V.por] || ''}` }, r.data[V.docs] === DOCS_OK ? '✔ Completo' : '✔ Faltantes')
             : h('button', { class: 'btn small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar')),
@@ -469,13 +490,17 @@
         h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => trim(r.data[OBS])).length)), h('span', {}, 'Con observaciones')),
         h('div', { class: 'stat' }, h('b', {}, `${records.filter(r => isVerified(r.data)).length}`), h('span', {}, 'Verificados en físico')),
         h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => !isVerified(r.data)).length)), h('span', {}, 'Por verificar')),
-        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => r.data[V.tipo] === 'Nuevo ingreso').length)), h('span', {}, 'Nuevos ingresos'))),
+        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => r.data[V.tipo] === 'Nuevo ingreso').length)), h('span', {}, 'Nuevos ingresos')),
+        h('div', { class: 'stat ok' }, h('b', {}, String(records.filter(r => inSiges(r.data) && inPaca(r.data)).length)), h('span', {}, 'En SIGES y Pacamara')),
+        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => inSiges(r.data) !== inPaca(r.data)).length)), h('span', {}, 'En uno solo')),
+        h('div', { class: 'stat warn' }, h('b', {}, String(records.filter(r => !inSiges(r.data) && !inPaca(r.data)).length)), h('span', {}, 'En ninguno'))),
       avance(),
       h('div', { class: 'toolbar' }, search, cicSel, graSel, secSel, stSel, clr,
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
         h('button', { class: 'btn ghost', onclick: () => newRec({ [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }) }, '+ Nuevo ingreso'),
         h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
-      h('div', { class: 'note', style: 'margin:-4px 0 8px' }, `${rows.length} de ${total} estudiantes en el filtro.`),
+      chipsRow,
+      h('div', { class: 'note', style: 'margin:-4px 0 8px' }, `${rows.length} de ${total} estudiantes en el filtro, en orden alfabético por apellido.`),
       rows.length ? h('div', { class: 'table-wrap' }, table)
         : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
   }
@@ -740,6 +765,8 @@
     openModal('Configuración', body);
   }
 
+  document.addEventListener('click', e => { if (ui.openMs && !e.target.closest('.ms')) { ui.openMs = ''; document.querySelectorAll('.ms[open]').forEach(d => { d.open = false; }); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.openMs) { ui.openMs = ''; document.querySelectorAll('.ms[open]').forEach(d => { d.open = false; }); } });
   // ---------- arranque ----------
   $('#btnConfig').addEventListener('click', openConfig);
   $('#btnExport').addEventListener('click', exportCsv);
