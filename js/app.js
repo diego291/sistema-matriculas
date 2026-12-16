@@ -86,9 +86,13 @@
   const blockLabel = () => { const b = cfg.block || {}; return b['Ingreso - Grado'] ? [b['Ingreso - Grado'], b['Ingreso - Sección']].filter(Boolean).join(' · ') : ''; };
   const newData = () => Object.assign({}, BASE_DEFAULTS, APP.defaults || {}, cfg.defaults, blockData(), FIXED);
   /** Pone los valores fijos en el registro; devuelve true si cambió algo. */
+  const MAIL = 'Est - Correo electrónico';
+  const mailOf = nie => /^\d{5,}$/.test(trim(nie)) ? trim(nie) + '@clases.edu.sv' : '';
   function applyFixed(rec) {
     let ch = false;
     for (const k in FIXED) if (rec.data[k] !== FIXED[k]) { rec.data[k] = FIXED[k]; ch = true; }
+    const m = mailOf(rec.data['Est - NIE']);
+    if (m && !trim(rec.data[MAIL])) { rec.data[MAIL] = m; ch = true; }   // correo institucional: NIE@clases.edu.sv
     return ch;
   }
 
@@ -1021,8 +1025,16 @@
       i.addEventListener('change', () => { if (i.checked) d[SINNIE] = 'Sí'; else delete d[SINNIE]; touch(rec); savedEl.textContent = 'Guardado'; if (cb) cb(); else paintNav(); });
       return h('label', { class: 'sinnie', title: 'Para nuevo ingreso sin NIE todavía: deja de pedirse la identificación y el alumno puede quedar completado.' }, i, ' Nuevo ingreso: aún no tiene NIE');
     };
+    let prevNie = trim(d['Est - NIE']);
     const after = (c) => {
       suggest(c);
+      if (c.key === 'Est - NIE') {
+        const nm = mailOf(d['Est - NIE']);
+        if (nm && (!trim(d[MAIL]) || d[MAIL] === mailOf(prevNie))) {
+          d[MAIL] = nm; const mi = $('#view').querySelector(`[data-key="${CSS.escape(MAIL)}"] input`); if (mi) mi.value = nm;
+        }
+        prevNie = trim(d['Est - NIE']);
+      }
       // nombre en partida automático
       const m = c.key.match(/^(Est|Resp) - (Primer|Segundo|Tercer) (nombre|apellido)$/);
       if (m) {

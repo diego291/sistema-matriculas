@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161945';
+window.APP_VERSION = '202612161949';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Correo automático', items: [
+    'El correo del estudiante se completa solo con NIE@clases.edu.sv. Se llena al escribir el NIE y también en los alumnos que ya tienen NIE y no tienen correo. Si ya tiene otro correo, no se toca. Si corriges el NIE, el correo automático se corrige con él.'] },
   { fecha: '16/12/2026', titulo: 'Correo y teléfono obligatorios', items: [
     'En nuevo ingreso la ficha rápida ahora pide el correo del estudiante (SIGES lo exige) y el teléfono del responsable.',
     'El teléfono 1 del responsable pasa a ser obligatorio para todos, y cuenta para marcar «Completado».'] },
