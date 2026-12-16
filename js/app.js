@@ -88,7 +88,7 @@
   function errorOf(c, v) {
     v = trim(v);
     if (!v) return '';
-    if (c.kind === 'dui' && !/^\d{8}-\d$/.test(v)) return 'Formato ########-# (ej. 01234567-8)';
+    if (c.kind === 'dui' && !/^\d{9}$/.test(v)) return 'El DUI lleva 9 dígitos, sin guion';
     if (c.kind === 'tel' && !/^\d{8}$/.test(v)) return 'El teléfono lleva 8 dígitos';
     if (c.kind === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return 'Correo no válido';
     if (c.kind === 'date') {
@@ -203,7 +203,7 @@
   // ---------- campos ----------
   const toISO = v => { const m = trim(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
   const fromISO = v => { const m = trim(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
-  const maskDui = v => { const d = v.replace(/\D/g, '').slice(0, 9); return d.length > 8 ? d.slice(0, 8) + '-' + d.slice(8) : d; };
+  const maskDui = v => v.replace(/\D/g, '').slice(0, 9);
 
   /** Crea un campo. `data` es el objeto que se edita; `after(c)` se llama tras cada cambio. */
   function field(c, data, after) {
@@ -224,7 +224,7 @@
       input = h('input', { id, type: c.kind === 'email' ? 'email' : 'text', autocomplete: 'off' });
       if (c.kind === 'tel') { input.inputMode = 'numeric'; input.maxLength = 8; }
       if (c.kind === 'id') input.inputMode = 'numeric';
-      if (c.kind === 'dui') { input.inputMode = 'numeric'; input.maxLength = 10; input.placeholder = '########-#'; }
+      if (c.kind === 'dui') { input.inputMode = 'numeric'; input.maxLength = 9; input.placeholder = '#########'; }
       if (c.kind === 'date') input.placeholder = 'dd/mm/aaaa';
       if (isUpper(c)) input.classList.add('upper');
       input.value = val;
@@ -409,7 +409,7 @@
     function checkDuiReuse() {
       const dui = trim(d['Resp - DUI']);
       panel.querySelectorAll('.banner').forEach(b => b.remove());
-      if (!/^\d{8}-\d$/.test(dui)) return;
+      if (!/^\d{9}$/.test(dui)) return;
       const other = records.find(r => r.id !== rec.id && trim(r.data['Resp - DUI']) === dui && trim(r.data['Resp - Primer nombre']));
       if (!other || trim(d['Resp - Primer nombre'])) return;
       const box = main.querySelector('[data-key="Resp - DUI"]');
@@ -490,7 +490,7 @@
     for (const r of rows.slice(1)) {
       if (trim(r[0]).toUpperCase() === 'EJEMPLO') continue;
       const data = {};
-      idx.forEach((k, i) => { if (k && trim(r[i])) data[k] = trim(r[i]); });
+      idx.forEach((k, i) => { if (k && trim(r[i])) data[k] = BYKEY[k].kind === 'dui' ? trim(r[i]).replace(/\D/g, '') : trim(r[i]); });
       if (!Object.keys(data).length) continue;
       const nie = trim(data['Est - NIE']);
       if (nie && nies.has(nie)) { dup++; continue; }

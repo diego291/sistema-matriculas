@@ -5,7 +5,7 @@ Formulario web para registrar la matrícula **una sola vez** con todos los campo
 - Formulario por pasos, igual que el asistente de SIGES: identificación, estudiante, responsable, datos de ingreso.
 - Cada campo indica si lo pide **SIGES**, **Pacamara** o **Ambos**, y marca los obligatorios.
 - Listas desplegables con los textos exactos de SIGES. La traducción a Pacamara está en `js/schema.js` (`equiv`).
-- Validación de DUI (`########-#`), fechas, teléfonos (8 dígitos) y correo.
+- Validación de DUI (9 dígitos, sin guion), fechas, teléfonos (8 dígitos) y correo.
 - Nombre en partida de nacimiento automático a partir de nombres y apellidos.
 - **Duplicar** hermanos (copia apellidos, responsable, domicilio y hogar) y **reutilizar responsable** por DUI.
 - Datos de ingreso comunes (sede, nivel, año lectivo, grado, sección) que se llenan solos en cada estudiante nuevo.

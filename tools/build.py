@@ -18,7 +18,7 @@ def add(*a): C.append(a)
 g = "Estudiante · Identificación"
 add("Est - NIE", g, A, "SIGES (al menos 1 ID)", "NIE", "NIE", ID, "SIGES exige al menos una identificación (NIE, NUI, DUI u otra). Pacamara: opcional.", "1234567")
 add("Est - NUI", g, S, "", "NUI", "", ID, "", "")
-add("Est - DUI", g, S, "", "DUI", "", ID, "Formato ########-# (como lo guarda Pacamara).", "")
+add("Est - DUI", g, S, "", "DUI", "", ID, "9 dígitos sin guion (ej. 058385048). Pacamara lo guarda con guion: se agrega al cargarlo.", "")
 add("Est - Otra identificación", g, S, "", "Otra identificación (tipo y número)", "", TXT, "Ej.: Pasaporte 123456.", "")
 # ---------- Estudiante: datos personales
 g = "Estudiante · Datos personales"
@@ -109,7 +109,7 @@ add("Est - Escuela previa", g, P, "", "", "Escuela previa", TXT, "Nombre exacto 
 g = "Responsable · Identificación"
 add("Resp - NIE", g, S, "", "NIE", "", ID, "", "")
 add("Resp - NUI", g, S, "", "NUI", "", ID, "", "")
-add("Resp - DUI", g, A, "Ambos", "DUI", "DUI", ID, "Pacamara lo exige; SIGES pide al menos una identificación. Formato ########-#.", "00000000-0")
+add("Resp - DUI", g, A, "Ambos", "DUI", "DUI", ID, "Pacamara lo exige; SIGES pide al menos una identificación. 9 dígitos sin guion (ej. 058385048).", "000000000")
 add("Resp - Otra identificación", g, S, "", "Otra identificación", "", TXT, "", "")
 add("Resp - Es familiar", g, S, "", "¿Es Familiar?", "", "SINO", "", "Sí")
 add("Resp - Tipo parentesco", g, A, "Pacamara", "Tipo parentesco", "Relación familiar de responsable con estudiante", "PARENTESCO", "Ver Equivalencias.", "Madre")

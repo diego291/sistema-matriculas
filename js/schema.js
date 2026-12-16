@@ -39,7 +39,7 @@ window.SCHEMA = {
    "pac": "",
    "kind": "dui",
    "catalog": null,
-   "note": "Formato ########-# (como lo guarda Pacamara).",
+   "note": "9 dígitos sin guion (ej. 058385048). Pacamara lo guarda con guion: se agrega al cargarlo.",
    "example": "",
    "upper": false
   },
@@ -1243,8 +1243,8 @@ window.SCHEMA = {
    "pac": "DUI",
    "kind": "dui",
    "catalog": null,
-   "note": "Pacamara lo exige; SIGES pide al menos una identificación. Formato ########-#.",
-   "example": "00000000-0",
+   "note": "Pacamara lo exige; SIGES pide al menos una identificación. 9 dígitos sin guion (ej. 058385048).",
+   "example": "000000000",
    "upper": false
   },
   {
