@@ -62,7 +62,15 @@
     'Resp - Naturalizado': 'No', 'Resp - Etnia': 'No Aplica', 'Resp - Tiene discapacidad': 'No',
     'Ingreso - Provisional': 'No', 'Ingreso - Año lectivo': String(new Date().getFullYear() + 1),
   };
-  const newData = () => Object.assign({}, BASE_DEFAULTS, APP.defaults || {}, cfg.defaults);
+  // Valores fijos (siempre iguales, no editables): la Sede del centro.
+  const FIXED = Object.assign({}, APP.fixed || {});
+  const newData = () => Object.assign({}, BASE_DEFAULTS, APP.defaults || {}, cfg.defaults, FIXED);
+  /** Pone los valores fijos en el registro; devuelve true si cambió algo. */
+  function applyFixed(rec) {
+    let ch = false;
+    for (const k in FIXED) if (rec.data[k] !== FIXED[k]) { rec.data[k] = FIXED[k]; ch = true; }
+    return ch;
+  }
 
   // ---------- reglas ----------
   const SHOW_IF = {
@@ -185,6 +193,7 @@
         if (!lr) { records.push({ id: rr.id, updated: rr.updated, data: rr.data }); added++; }
         else if ((rr.updated || '') > (lr.updated || '') && !queue.up.includes(rr.id)) { lr.data = rr.data; lr.updated = rr.updated; updated++; }
       }
+      for (const lr of records) if (applyFixed(lr)) { lr.updated = now(); if (!queue.up.includes(lr.id)) queue.up.push(lr.id); }
       const rids = new Set(remote.map(r => r.id));
       for (const lr of records) if (!rids.has(lr.id) && !queue.up.includes(lr.id)) queue.up.push(lr.id);
       saveQueue(); store(LS.rec, records);
@@ -208,12 +217,42 @@
   const fromISO = v => { const m = trim(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
   const maskDui = v => v.replace(/\D/g, '').slice(0, 9);
 
+  /** Rellena un <select> en cascada con las opciones válidas; conserva `val` si sigue siendo válido (o si es un dato viejo). */
+  function fillCasc(sel, key, data, val) {
+    const opts = CASCADE.options(key, data);
+    sel.replaceChildren(h('option', { value: '' }, opts.length ? '— elegir —' : '— primero elige lo anterior —'), ...opts.map(o => h('option', { value: o }, o)));
+    if (val && !opts.includes(val) && !opts.length) { /* padre sin elegir: no se mantiene valor */ val = ''; }
+    sel.value = val || '';
+    if (val && sel.value !== val) { sel.append(h('option', { value: val }, val + ' (revisar)')); sel.value = val; }
+    else if (!val && opts.length === 1) sel.value = opts[0];
+    return sel.value;
+  }
+  /** Tras cambiar un campo en cascada, recalcula los siguientes (se vacían si ya no son válidos). */
+  function cascadeFrom(key, data, root) {
+    const i = CASCADE.ORDER.indexOf(key);
+    for (const k of CASCADE.ORDER.slice(i + 1)) {
+      if (k === CASCADE.K.anio || k === CASCADE.K.sec) continue; // año y sección no dependen del resto
+      const sel = root && root.querySelector(`[data-key="${CSS.escape(k)}"] select`);
+      const cur = data[k] || '';
+      const opts = CASCADE.options(k, data);
+      const keep = opts.includes(cur) ? cur : '';
+      if (sel) data[k] = fillCasc(sel, k, data, keep);
+      else data[k] = keep || (opts.length === 1 ? opts[0] : '');
+    }
+  }
+
   /** Crea un campo. `data` es el objeto que se edita; `after(c)` se llama tras cada cambio. */
   function field(c, data, after) {
     const val = data[c.key] ?? '';
     let input;
     const id = 'f-' + c.key.replace(/\W+/g, '_');
-    if (c.kind === 'list') {
+    const casc = window.CASCADE && CASCADE.has(c.key);
+    const fixedVal = FIXED[c.key];
+    if (fixedVal) {
+      input = h('input', { id, type: 'text', readOnly: true, class: 'fixed' }); input.value = fixedVal; data[c.key] = fixedVal;
+    } else if (casc) {
+      input = h('select', { id }); const got = fillCasc(input, c.key, data, val); if (got !== val) data[c.key] = got;
+    } else if (c.kind === 'list') {
       input = h('select', { id }, h('option', { value: '' }, '— elegir —'), S.catalogs[c.catalog].map(o => h('option', { value: o }, o)));
       input.value = val;
       if (val && input.value !== val) { input.append(h('option', { value: val }, val)); input.value = val; }
@@ -249,9 +288,10 @@
       const e = errorOf(c, data[c.key]);
       err.textContent = e; wrap.classList.toggle('invalid', !!e);
       wrap.classList.remove('missing');
+      if (casc) cascadeFrom(c.key, data, wrap.parentNode);
       after && after(c, wrap);
     };
-    input.addEventListener(c.kind === 'list' || c.kind === 'date' ? 'change' : 'input', commit);
+    input.addEventListener(c.kind === 'list' || c.kind === 'date' || casc ? 'change' : 'input', commit);
     input.addEventListener('blur', () => { if (isUpper(c) || c.kind === 'text') { input.value = input.value.replace(/\s+/g, ' ').trim(); commit(); } });
     const e0 = errorOf(c, val);
     if (e0) { err.textContent = e0; wrap.classList.add('invalid'); }
@@ -323,7 +363,7 @@
     const d = Object.assign({}, src.data);
     for (const k of Object.keys(d)) if (drop.test(k)) delete d[k];
     delete d[OBS];
-    const r = { id: uid(), updated: now(), data: Object.assign(newData(), d) };
+    const r = { id: uid(), updated: now(), data: Object.assign(newData(), d, FIXED) };
     records.push(r); touch(r); openRec(r.id);
     toast('Duplicado: se copiaron apellidos, responsable, domicilio y datos del hogar.');
   }
@@ -519,7 +559,7 @@
       const nie = trim(data['Est - NIE']);
       if (nie && nies.has(nie)) { dup++; continue; }
       if (nie) nies.add(nie);
-      const rec = { id: uid(), updated: now(), data: Object.assign(newData(), data) };
+      const rec = { id: uid(), updated: now(), data: Object.assign(newData(), data, FIXED) };
       records.push(rec);
       if (!queue.up.includes(rec.id)) queue.up.push(rec.id);
       n++;
@@ -564,6 +604,7 @@
   $('#fileCsv').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) importCsv(await f.text()); });
   window.addEventListener('online', flushSoon);
   window.addEventListener('beforeunload', () => store(LS.rec, records));
+  { let ch = false; records.forEach(r => { if (applyFixed(r)) { r.updated = now(); if (!queue.up.includes(r.id)) queue.up.push(r.id); ch = true; } }); if (ch) { saveRecords(); saveQueue(); } }
   render();
   if (configured()) pull(false);
 })();

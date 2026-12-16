@@ -119,3 +119,5 @@ td.actions{text-align:right}
 .obs .chip{font-size:12px}
 .obs .field{margin:0}
 .obs .badge,.obs .hint{display:none}
+
+.field input.fixed{background:#eef2f7;color:#334;font-weight:600;cursor:not-allowed}
