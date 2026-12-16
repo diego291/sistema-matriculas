@@ -1259,13 +1259,14 @@
       const miss0 = missSet(), hasId0 = EST_IDS.some(k => trim(d[k])) || d[SINNIE] === 'Sí', chg0 = new Set(chgParse(rec).map(x => x.k));
       for (const S of SECS) {
         const cols = COLS.filter(c => S.groups.includes(c.group) && c.system !== 'Interno' && sysVisible(c));
+        const prim = cols.some(c => miss0.has(c.key) || chg0.has(c.key) || A.shown.has(c.key));   // si no hay faltantes ni editados, se muestran los obligatorios ya llenos
         const main = h('div', { class: 'grid' }), extra = h('div', { class: 'grid' });
         const moreBtn = h('button', { class: 'linkbtn', type: 'button' });
         const det = h('details', { class: 'acc' });
         const pill = h('span', { class: 'pill2' }), ico = h('span', { class: 'acc-i' });
         for (const c of cols) {
           const f = field(c, d, afterRapid); f.hidden = !visible(c, d); els.set(c.key, f);
-          const isShown = miss0.has(c.key) || chg0.has(c.key) || A.shown.has(c.key) || (S.k === 'est' && EST_IDS.includes(c.key) && !hasId0);
+          const isShown = miss0.has(c.key) || chg0.has(c.key) || A.shown.has(c.key) || (!prim && (!!c.req || c.key === 'Ingreso - Grado' || c.key === 'Ingreso - Sección')) || (S.k === 'est' && EST_IDS.includes(c.key) && !hasId0);
           if (isShown) A.shown.add(c.key);
           (isShown ? main : extra).append(f); home.set(c.key, { main, extra, S: S.k });
         }

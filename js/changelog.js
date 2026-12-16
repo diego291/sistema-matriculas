@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162049';
+window.APP_VERSION = '202612162053';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Secciones completas muestran lo obligatorio', items: [
+    'Si una sección no tiene faltantes ni campos editados, ahora muestra sus campos obligatorios ya llenos (y grado y sección) en vez de quedar vacía; el resto sigue en «Ver los demás campos».'] },
   { fecha: '16/12/2026', titulo: 'Campos editados se quedan marcados', items: [
     'Cada campo que editas queda en verde con «✔ editado», lo que había antes, la hora y quién lo cambió, y se queda a la vista aunque cierres y abras la ficha.',
     'Arriba de la ficha hay un cuadro «Lo que editaste en esta ficha» con antes y después, «Deshacer» por cada cambio y «Limpiar marcas». Se guarda en la hoja en la columna nueva «Matrícula - Cambios».'] },
