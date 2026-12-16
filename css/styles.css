@@ -162,3 +162,12 @@ td.actions{text-align:right}
 .fchip{border:1px solid #1f5fbf;background:#eaf1fc;color:#1f4f9f;border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer}
 .fchip:hover{background:#d9e6fa}
 td.mat{white-space:nowrap}
+
+.blockbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;margin:0 0 10px;border:1px dashed #b9c6d8;border-radius:10px;background:#fafbfd;font-size:14px}
+.blockbar.on{border:1px solid #1f5fbf;background:#eaf1fc}.blockbar .sp{flex:1}
+.basebox{margin:12px 0;padding:10px 14px;border:1px solid #f0b35a;background:#fff9ef;border-radius:10px}
+.basebox h3{margin:0 0 4px;font-size:15px}.brow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #f3e1c0}
+.matchbox:empty{display:none}.match{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;margin:0 0 10px;border:1px solid #2e9d5b;background:#effaf3;border-radius:10px}
+
+.panel.qk{margin-bottom:10px}.panel.qk h3{margin:0 0 8px;font-size:15px}
+.panel.qk .hint,.panel.qk .badge,.panel.qk .req{display:none}

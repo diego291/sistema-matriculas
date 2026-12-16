@@ -68,7 +68,10 @@
   };
   // Valores fijos (siempre iguales, no editables): la Sede del centro.
   const FIXED = Object.assign({}, APP.fixed || {});
-  const newData = () => Object.assign({}, BASE_DEFAULTS, APP.defaults || {}, cfg.defaults, FIXED);
+  const BLOCK_KEYS = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Sección', 'Ingreso - Año lectivo'];
+  const blockData = () => Object.assign({}, cfg.block || {});
+  const blockLabel = () => { const b = cfg.block || {}; return b['Ingreso - Grado'] ? [b['Ingreso - Grado'], b['Ingreso - Sección']].filter(Boolean).join(' · ') : ''; };
+  const newData = () => Object.assign({}, BASE_DEFAULTS, APP.defaults || {}, cfg.defaults, blockData(), FIXED);
   /** Pone los valores fijos en el registro; devuelve true si cambió algo. */
   function applyFixed(rec) {
     let ch = false;
@@ -107,6 +110,31 @@
   const byName = (a, b) => norm(listName(a.data)).localeCompare(norm(listName(b.data)), 'es');
   const inSiges = d => d[V.siges] === 'Matrícula abierta en SIGES';
   const inPaca = d => !!trim(d['Ingreso - Sección actual (referencia)']);
+  // ---------- base de consulta (alumnos de Pacamara que aún no se matriculan) ----------
+  const ORIGEN_BASE = 'Base Pacamara';
+  let baseList = [];
+  const baseIndex = b => { b._k = norm([b.data['Est - Primer apellido'], b.data['Est - Segundo apellido'], b.data['Est - Tercer apellido'], b.data['Est - Primer nombre'], b.data['Est - Segundo nombre'], b.data['Est - Tercer nombre']].join(' ').replace(/\s+/g, ' ')); b._n = trim(b.data['Est - NIE']).replace(/\D/g, ''); return b; };
+  const idbOpen = () => new Promise((res, rej) => { try { const r = indexedDB.open('matriculas-base', 1); r.onupgradeneeded = () => r.result.createObjectStore('b', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
+  async function baseLoad() {
+    try { const db = await idbOpen(); const got = await new Promise(res => { const q = db.transaction('b').objectStore('b').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); }); if (!baseList.length) { baseList = got; baseList.forEach(baseIndex); render(); } } catch (e) { /* sin base local */ }
+  }
+  async function baseSave() {
+    try { const db = await idbOpen(); const tx = db.transaction('b', 'readwrite'); const st = tx.objectStore('b'); st.clear(); baseList.forEach(b => st.put({ id: b.id, updated: b.updated, data: b.data })); } catch (e) { /* sin IndexedDB: la base se vuelve a bajar al sincronizar */ }
+  }
+  function baseFind(q, max = 12) {
+    q = trim(q); if (!q) return [];
+    const digits = q.replace(/[\s-]/g, '');
+    if (/^\d{4,}$/.test(digits)) return baseList.filter(b => b._n && b._n.startsWith(digits)).slice(0, max);
+    const toks = norm(q).split(' ').filter(Boolean);
+    return baseList.filter(b => toks.every(t => b._k.includes(t))).slice(0, max);
+  }
+  /** Convierte un alumno de la base en una matrícula (con el bloque activo, si lo hay). */
+  function promote(b, extra) {
+    baseList = baseList.filter(x => x.id !== b.id); baseSave();
+    const d = Object.assign({}, newData(), b.data, blockData(), FIXED, { 'Matrícula - Origen': 'Pacamara', 'Matrícula - Tipo de ingreso': 'Reingreso', 'Matrícula - Documentos físicos': 'Pendiente' }, extra || {});
+    const rec = { id: b.id, updated: now(), data: d };
+    records.push(rec); touch(rec); return rec;
+  }
   const fullName = (d, p = 'Est') => autoName(p, d) || '(sin nombre)';
 
   function errorOf(c, v) {
@@ -128,6 +156,11 @@
 
   function missingOf(rec) {
     const d = rec.data, out = [];
+    // Nuevo ingreso (registro rápido): solo se pide nombre, apellido y grado; el resto se carga en SIGES y Pacamara.
+    if (d['Matrícula - Tipo de ingreso'] === 'Nuevo ingreso' && d['Matrícula - Origen'] !== 'Pacamara' && !ui.full) {
+      ['Est - Primer nombre', 'Est - Primer apellido', 'Ingreso - Grado'].forEach(k => { if (!trim(d[k])) out.push({ group: k.startsWith('Est') ? STEPS[0] : 'Datos de ingreso', label: k, key: k }); });
+      return out;
+    }
     if (!EST_IDS.some(k => trim(d[k]))) out.push({ group: STEPS[0], label: 'Identificación del estudiante (NIE, NUI, DUI u otra)', key: EST_IDS[0] });
     for (const c of COLS) {
       if (!c.req || !visible(c, d)) continue;
@@ -201,8 +234,10 @@
       const { records: remote } = await api('list');
       const qdel = new Set(queue.del), local = new Map(records.map(r => [r.id, r]));
       let added = 0, updated = 0;
+      const baseRemote = [];
       for (const rr of remote) {
         if (qdel.has(rr.id)) continue;
+        if (rr.data && rr.data['Matrícula - Origen'] === ORIGEN_BASE && !local.has(rr.id)) { baseRemote.push(baseIndex({ id: rr.id, updated: rr.updated, data: rr.data })); continue; }
         const lr = local.get(rr.id);
         if (!lr) { records.push({ id: rr.id, updated: rr.updated, data: rr.data }); added++; }
         else if ((rr.updated || '') > (lr.updated || '') && !queue.up.includes(rr.id)) { lr.data = rr.data; lr.updated = rr.updated; updated++; }
@@ -210,10 +245,11 @@
       for (const lr of records) if (applyFixed(lr)) { lr.updated = now(); if (!queue.up.includes(lr.id)) queue.up.push(lr.id); }
       const rids = new Set(remote.map(r => r.id));
       for (const lr of records) if (!rids.has(lr.id) && !queue.up.includes(lr.id)) queue.up.push(lr.id);
+      baseList = baseRemote; baseSave();
       saveQueue(); store(LS.rec, records);
       await flush();
       render();
-      if (showToast) toast(`Sincronizado: ${added} nuevos, ${updated} actualizados.`);
+      if (showToast) toast(`Sincronizado: ${added} nuevos, ${updated} actualizados. Base de consulta: ${baseList.length} alumnos.`);
     } catch (e) {
       setStatus('bad', 'No se pudo conectar');
       if (showToast) toast('No se pudo conectar: ' + e.message, 6000);
@@ -376,6 +412,27 @@
     w.document.close();
   }
 
+  function openBlock(rows) {
+    const b = Object.assign({ 'Ingreso - Año lectivo': String(new Date().getFullYear() + 1) }, cfg.block || {});
+    const keys = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
+    const grid = h('div', { class: 'grid' }, keys.map(k => field(BYKEY[k], b, () => {})));
+    const need = () => !b['Ingreso - Grado'] ? (toast('Elige al menos hasta el grado.'), false) : true;
+    const n = rows ? rows.length : 0;
+    const body = h('div', {},
+      h('p', { class: 'note' }, 'Elige el grado y la sección que estás matriculando. Quedan fijos: cada alumno nuevo, o pasado desde la base, entra ya con estos datos.'),
+      grid,
+      h('div', { class: 'form-actions' },
+        h('button', { class: 'btn', onclick: () => { if (!need()) return; cfg.block = Object.assign({}, b); saveCfg(); closeModal(); render(); toast('Bloque guardado: ' + blockLabel()); } }, 'Guardar bloque'),
+        n ? h('button', { class: 'btn ghost', title: 'Escribe grado y sección en los estudiantes que ves ahora en la lista', onclick: () => {
+          if (!need()) return;
+          if (!confirm(`¿Asignar ${[b['Ingreso - Grado'], b['Ingreso - Sección']].filter(Boolean).join(' · ')} a los ${n} estudiantes que ves en la lista? Se cambia su nivel, ciclo, grado y sección.`)) return;
+          rows.forEach(r => { BLOCK_KEYS.forEach(k => { if (b[k]) r.data[k] = b[k]; }); touch(r); });
+          cfg.block = Object.assign({}, b); saveCfg(); closeModal(); render(); toast(`Asignado a ${n} estudiantes.`);
+        } }, `Guardar y asignar a los ${n} de la lista`) : null,
+        cfg.block ? h('button', { class: 'btn ghost', onclick: () => { cfg.block = null; saveCfg(); closeModal(); render(); } }, 'Quitar bloque') : null));
+    openModal('Bloque de matrícula', body);
+  }
+
   function listView() {
     const total = records.length;
     const done = records.filter(r => !missingOf(r).length).length;
@@ -451,6 +508,17 @@
     stSel.value = ui.status; stSel.addEventListener('change', () => { ui.status = stSel.value; render(); });
 
     ui.visible = rows;
+    const baseHits = trim(ui.search).length >= 3 ? baseFind(ui.search) : [];
+    const baseBox = baseHits.length ? h('div', { class: 'basebox' },
+      h('h3', {}, `En la base de Pacamara (aún no matriculados): ${baseHits.length}${baseHits.length >= 12 ? '+' : ''}`),
+      h('p', { class: 'note' }, cfg.block && blockLabel() ? `Al pulsar «Matricular» se pasa a ${blockLabel()} con todos sus datos ya cargados.` : 'Al pulsar «Matricular» se abre su ficha con todos sus datos ya cargados. Define un bloque de matrícula para que también se llene el grado y la sección.'),
+      ...baseHits.map(b => h('div', { class: 'brow' },
+        h('div', {}, h('b', {}, listName(b.data)), h('div', { class: 'note' }, [b._n && 'NIE ' + b._n, b.data['Est - Fecha nacimiento'], b.data['Matrícula - Estado SIGES'] === 'Matrícula abierta en SIGES' ? 'Abierta en SIGES' : ''].filter(Boolean).join(' · '))),
+        h('button', { class: 'btn small', onclick: () => { const r = promote(b); if (cfg.block && blockLabel()) { ui.search = ''; toast(`${listName(r.data)} matriculado en ${blockLabel()}.`); render(); } else openRec(r.id); } }, 'Matricular')))) : null;
+    const blockBar = h('div', { class: 'blockbar' + (blockLabel() ? ' on' : '') },
+      blockLabel() ? [h('span', {}, '📌 Matriculando en: '), h('b', {}, blockLabel()), h('span', { class: 'note' }, ` · ${(cfg.block['Ingreso - Ciclo'] || '')} · ${cfg.block['Ingreso - Modalidad atención'] || ''} · ${cfg.block['Ingreso - Año lectivo'] || ''}`),
+        h('span', { class: 'sp' }), h('button', { class: 'btn small', onclick: () => openBlock(rows) }, 'Cambiar / aplicar'), h('button', { class: 'btn ghost small', onclick: () => { cfg.block = null; saveCfg(); render(); } }, 'Quitar')]
+        : [h('span', {}, '📌 Sin bloque de matrícula. Elige grado y sección una sola vez y todos los que matricules se llenan solos.'), h('span', { class: 'sp' }), h('button', { class: 'btn small', onclick: () => openBlock(rows) }, 'Definir bloque')]);
     function avance() {
       const m = new Map();
       records.forEach(r => { const g = gradoOf(r.data); const e = m.get(g) || { t: 0, v: 0 }; e.t++; if (isVerified(r.data)) e.v++; m.set(g, e); });
@@ -499,10 +567,11 @@
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
         h('button', { class: 'btn ghost', onclick: () => newRec({ [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }) }, '+ Nuevo ingreso'),
         h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
-      chipsRow,
+      blockBar, chipsRow,
       h('div', { class: 'note', style: 'margin:-4px 0 8px' }, `${rows.length} de ${total} estudiantes en el filtro, en orden alfabético por apellido.`),
+      baseBox,
       rows.length ? h('div', { class: 'table-wrap' }, table)
-        : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
+        : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados en la lista de matrícula.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
   }
 
   function newRec(extra) {
@@ -528,7 +597,7 @@
     if (!queue.del.includes(id)) queue.del.push(id);
     saveQueue(); store(LS.rec, records); flushSoon(); render();
   }
-  function openRec(id) { ui.view = 'form'; ui.id = id; ui.step = 0; render(); window.scrollTo(0, 0); }
+  function openRec(id) { ui.view = 'form'; ui.id = id; ui.step = 0; ui.full = false; render(); window.scrollTo(0, 0); }
 
   // ---------- vista: formulario ----------
   function formView(rec) {
@@ -564,7 +633,32 @@
       navEl.replaceChildren(...children);
     }
 
+    const quick = d['Matrícula - Tipo de ingreso'] === 'Nuevo ingreso' && d['Matrícula - Origen'] !== 'Pacamara' && !ui.full;
+    const matchEl = h('div', { class: 'matchbox' });
+    function loadFromBase(b) {
+      const keep = {};
+      Object.keys(d).forEach(k => { if (/^(Ingreso|Matrícula) - /.test(k) && trim(d[k])) keep[k] = d[k]; });
+      Object.assign(d, b.data, keep, FIXED, { 'Matrícula - Origen': 'Pacamara', 'Matrícula - Tipo de ingreso': 'Reingreso', 'Matrícula - Estado SIGES': b.data['Matrícula - Estado SIGES'] || '', 'Matrícula - Documentos físicos': keep['Matrícula - Documentos físicos'] || 'Pendiente' });
+      baseList = baseList.filter(x => x.id !== b.id); baseSave();
+      if (!queue.del.includes(b.id)) queue.del.push(b.id);
+      touch(rec); render(); toast('Datos cargados desde la base de Pacamara. Revisa y completa lo que falte.');
+    }
+    function suggest(c) {
+      if (!(c.key === 'Est - NIE' || /^Est - (Primer|Segundo) (nombre|apellido)$/.test(c.key))) return;
+      if (d['Matrícula - Origen'] && d['Matrícula - Origen'] !== 'Nuevo ingreso') { matchEl.replaceChildren(); return; }
+      let found = [];
+      const nie = trim(d['Est - NIE']).replace(/\D/g, '');
+      if (nie.length >= 5) found = baseList.filter(b => b._n === nie);
+      if (!found.length && trim(d['Est - Primer apellido']) && trim(d['Est - Primer nombre'])) {
+        const toks = norm([d['Est - Primer nombre'], d['Est - Segundo nombre'], d['Est - Primer apellido'], d['Est - Segundo apellido']].map(trim).filter(Boolean).join(' ')).split(' ').filter(Boolean);
+        found = baseList.filter(b => toks.every(t => b._k.includes(t))).slice(0, 4);
+      }
+      matchEl.replaceChildren(...found.map(b => h('div', { class: 'match' },
+        h('div', {}, h('b', {}, '¿Es este alumno? '), listName(b.data), h('span', { class: 'note' }, ' · ' + [b._n && 'NIE ' + b._n, b.data['Est - Fecha nacimiento']].filter(Boolean).join(' · ')), h('div', { class: 'note' }, 'Ya está en la base de Pacamara. Puedes cargar todos sus datos.')),
+        h('button', { class: 'btn small', onclick: () => loadFromBase(b) }, 'Cargar sus datos'))));
+    }
     const after = (c) => {
+      suggest(c);
       // nombre en partida automático
       const m = c.key.match(/^(Est|Resp) - (Primer|Segundo|Tercer) (nombre|apellido)$/);
       if (m) {
@@ -657,7 +751,7 @@
     }
 
     function valBox() {
-      const keys = [V.tipo, V.origen, V.siges, V.docs, V.fecha, V.por];
+      const keys = quick ? [V.tipo, V.docs, V.fecha, V.por] : [V.tipo, V.origen, V.siges, V.docs, V.fecha, V.por];
       const box = h('div', { class: 'obs val' }, h('h3', {}, 'Verificación contra expediente físico'));
       const grid = h('div', { class: 'valgrid' });
       const repaint = () => { grid.replaceChildren(...keys.map(k => field(BYKEY[k], d, () => { touch(rec); savedEl.textContent = 'Guardado'; }))); };
@@ -670,6 +764,22 @@
       return box;
     }
 
+    function quickPanel() {
+      const keys = ['Est - Primer nombre', 'Est - Segundo nombre', 'Est - Primer apellido', 'Est - Segundo apellido', 'Est - NIE', 'Est - Fecha nacimiento', 'Est - Sexo',
+        'Resp - Primer nombre', 'Resp - Primer apellido', 'Resp - Teléfono 1',
+        'Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
+      const wrap = h('div', {});
+      const mk = (title, from, to) => h('div', { class: 'panel qk' }, h('h3', {}, title), h('div', { class: 'grid' }, keys.slice(from, to).map(k => { const f = field(BYKEY[k], d, after); f.hidden = false; return f; })));
+      wrap.append(
+        mk('Nuevo ingreso · datos del alumno', 0, 7),
+        mk('Responsable (solo para ubicarlo)', 7, 10),
+        mk('Grado y sección a los que ingresa', 10, 17),
+        h('div', { class: 'note', style: 'margin:6px 2px 10px' }, 'Aquí solo registras que es nuevo ingreso. El resto de sus datos los cargarás directo en SIGES y Pacamara. ',
+          h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.full = true; render(); } }, 'Abrir ficha completa (opcional)')),
+        obsBox());
+      return wrap;
+    }
+
     paintNav(); paintMain();
     ui.autoPrev = { Est: autoName('Est', d), Resp: autoName('Resp', d) };
     return h('div', {},
@@ -678,8 +788,9 @@
         h('div', { class: 'tools' }, savedEl,
           h('button', { class: 'btn ghost', onclick: backToList }, '← Lista'),
           h('button', { class: 'btn', onclick: () => { backToList(); newRec(); } }, 'Guardar y nuevo'))),
-      obsBox(), valBox(),
-      h('div', { class: 'layout' }, navEl, panel));
+      matchEl,
+      quick ? quickPanel() : h('div', {}, obsBox(), h('div', { class: 'layout' }, navEl, panel)),
+      valBox());
   }
 
   // ---------- CSV ----------
@@ -778,5 +889,6 @@
   window.addEventListener('beforeunload', () => store(LS.rec, records));
   { let ch = false; records.forEach(r => { if (applyFixed(r)) { r.updated = now(); if (!queue.up.includes(r.id)) queue.up.push(r.id); ch = true; } }); if (ch) { saveRecords(); saveQueue(); } }
   render();
+  baseLoad();
   if (configured()) pull(false);
 })();
