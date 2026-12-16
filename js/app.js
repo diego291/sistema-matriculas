@@ -48,7 +48,7 @@
     setTimeout(() => toast('Código de acceso guardado en este navegador.'), 300);
   })();
   let queue = Object.assign({ up: [], del: [] }, load(LS.q, {}));
-  const ui = { status: '', autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', sec: '' };
+  const ui = { status: '', autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', sec: '', ciclo: '' };
   const saveRecords = debounce(() => store(LS.rec, records), 250);
   const saveQueue = () => store(LS.q, queue);
   const saveCfg = () => store(LS.cfg, cfg);
@@ -308,9 +308,14 @@
   function listView() {
     const total = records.length;
     const done = records.filter(r => !missingOf(r).length).length;
-    const secs = [...new Set(records.map(r => secOf(r.data)).filter(Boolean))].sort();
+    const GORD = ['Lactancia', 'Inicial', 'Parvularia 4', 'Parvularia 5', 'Parvularia 6', 'Primer Grado', 'Segundo Grado', 'Tercer Grado', 'Cuarto Grado', 'Quinto Grado', 'Sexto Grado', 'Séptimo Grado', 'Octavo Grado', 'Noveno Grado', 'Primer Año', 'Segundo Año', 'Tercer Año'];
+    const gIdx = s => { const i = GORD.findIndex(g => s.startsWith(g)); return i < 0 ? 99 : i; };
+    const cicloOf = d => trim(d['Ingreso - Ciclo']);
+    const ciclos = [...new Set(records.map(r => cicloOf(r.data)).filter(Boolean))].sort((a, b) => gIdx(a) - gIdx(b) || a.localeCompare(b, 'es'));
+    const secs = [...new Set(records.filter(r => !ui.ciclo || cicloOf(r.data) === ui.ciclo).map(r => secOf(r.data)).filter(Boolean))].sort((a, b) => gIdx(a) - gIdx(b) || a.localeCompare(b, 'es'));
     const q = ui.search.toLowerCase();
     const rows = records.filter(r => {
+      if (ui.ciclo && cicloOf(r.data) !== ui.ciclo) return false;
       if (ui.sec && secOf(r.data) !== ui.sec) return false;
       if (ui.status === 'obs' && !trim(r.data[OBS])) return false;
       if (ui.status === 'ok' && missingOf(r).length) return false;
@@ -321,6 +326,8 @@
 
     const search = h('input', { type: 'search', placeholder: 'Buscar por nombre, NIE o DUI del responsable…', value: ui.search });
     search.addEventListener('input', () => { ui.search = search.value; const pos = search.selectionStart; render(); const s = $('input[type=search]'); s.focus(); s.setSelectionRange(pos, pos); });
+    const cicSel = h('select', {}, h('option', { value: '' }, 'Todos los ciclos'), ...ciclos.map(s => h('option', { value: s }, s)));
+    cicSel.value = ui.ciclo; cicSel.addEventListener('change', () => { ui.ciclo = cicSel.value; ui.sec = ''; render(); });
     const secSel = h('select', {}, h('option', { value: '' }, 'Todas las secciones'), secs.map(s => h('option', { value: s }, s)));
     secSel.value = ui.sec; secSel.addEventListener('change', () => { ui.sec = secSel.value; render(); });
     const stSel = h('select', {}, [['', 'Todos los estados'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Completos']].map(([v, t]) => h('option', { value: v }, t)));
@@ -347,7 +354,7 @@
         h('div', { class: 'stat' }, h('b', {}, String(done)), h('span', {}, 'Completos')),
         h('div', { class: 'stat' }, h('b', {}, String(total - done)), h('span', {}, 'Con faltantes')),
         h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => trim(r.data[OBS])).length)), h('span', {}, 'Con observaciones'))),
-      h('div', { class: 'toolbar' }, search, secSel, stSel, h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
+      h('div', { class: 'toolbar' }, search, cicSel, secSel, stSel, h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
       rows.length ? h('div', { class: 'table-wrap' }, table)
         : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
   }
