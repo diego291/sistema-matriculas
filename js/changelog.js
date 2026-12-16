@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162012';
+window.APP_VERSION = '202612162020';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Llenado rápido: acordeón inteligente', items: [
+    'La ficha del alumno ahora es una sola página con secciones desplegables (Estudiante, Responsable, Contacto y dirección, Datos del hogar, Grado y sección). Se abren solas las que tienen faltantes y muestran solo los campos que faltan; el resto está en «Ver los demás campos».',
+    'Barra fija abajo: «Siguiente pendiente» salta al próximo obligatorio y «Completar» (Ctrl + Enter) guarda y vuelve a la lista.'] },
   { fecha: '16/12/2026', titulo: 'Llenado rápido: «Ver solo lo que falta»', items: [
     'Con «Ver solo lo que falta» activo ya no se quedan visibles el segundo nombre y apellido ni otros campos opcionales: solo aparece lo que realmente falta.'] },
   { fecha: '16/12/2026', titulo: 'Arreglo: ya no se pisan los datos al actualizar', items: [

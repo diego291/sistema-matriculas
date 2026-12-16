@@ -277,3 +277,20 @@ td.mat{white-space:nowrap}
 .grp-empty{padding:14px;background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;color:var(--muted)}
 .sinnie{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:600;padding:5px 10px;border:1px dashed #c9ced8;border-radius:8px;background:#fff;cursor:pointer}
 .sinnie input{width:auto;flex:none}
+
+/* llenado rápido: acordeón inteligente */
+details.acc{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+details.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:15px}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary::after{content:'▸';order:-1;color:#667085}
+details.acc[open]>summary::after{content:'▾'}
+details.acc>summary .pill2{margin-left:auto}
+details.acc[open]>summary{border-bottom:1px solid #eef1f6}
+.acc-i.bad{color:#b26a00}.acc-i.ok{color:#1b6b3a}
+.acc-tools{padding:10px 14px 0}
+details.acc .grid{padding:10px 14px 12px}
+.acc-more{padding:0 14px 10px}
+.acc-bar{position:sticky;bottom:8px;z-index:12;display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #cfd6e0;border-radius:12px;padding:10px 14px;box-shadow:0 -4px 14px rgba(16,24,40,.08)}
+.acc-bar .sp{flex:1}
+.acc-bar kbd{font:inherit;font-size:11px;background:rgba(255,255,255,.25);border-radius:4px;padding:0 5px;margin-left:4px}
+details.acc [hidden]{display:none!important}

@@ -961,7 +961,7 @@
     if (!queue.del.includes(id)) queue.del.push(id);
     saveQueue(); store(LS.rec, records); flushSoon(); render();
   }
-  function openRec(id) { ui.view = 'form'; ui.id = id; ui.step = 0; ui.full = false; render(); window.scrollTo(0, 0); acquireLock(id); }
+  function openRec(id) { ui.view = 'form'; ui.id = id; ui.step = 0; ui.full = false; ui.acc = null; render(); window.scrollTo(0, 0); acquireLock(id); }
 
   // ---------- vista: formulario ----------
   function formView(rec) {
@@ -1216,46 +1216,84 @@
 
     /** Llenado rápido: una sola página con lo obligatorio de SIGES y Pacamara. */
     function rapidPanel() {
-      const SECOND = new Set(['Est - Segundo nombre', 'Est - Segundo apellido', 'Resp - Segundo nombre', 'Resp - Segundo apellido']);
-      const pick = pre => {
-        const out = pre === 'Est' ? [...EST_IDS] : [];
-        for (const c of COLS) if (c.key.startsWith(pre + ' - ') && (c.req || SECOND.has(c.key)) && !out.includes(c.key)) out.push(c.key);
-        return out;
-      };
-      const ING = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
-      const els = new Map();
-      const sect = (title, keys, tools) => {
-        const grid = h('div', { class: 'grid' }, keys.filter(k => BYKEY[k]).map(k => { const f = field(BYKEY[k], d, afterRapid); f.hidden = !visible(BYKEY[k], d); els.set(k, f); return f; }));
-        return h('div', { class: 'panel qk' }, h('div', { class: 'rapid-h' }, h('h3', {}, title), h('div', { class: 'rapid-tools' }, tools || null)), grid);
+      if (!ui.acc || ui.acc.id !== rec.id) ui.acc = { id: rec.id, open: {}, more: {}, shown: new Set() };
+      const A = ui.acc;
+      const SECS = [
+        { k: 'est', title: 'Estudiante', groups: ['Estudiante · Identificación', 'Estudiante · Datos personales'] },
+        { k: 'resp', title: 'Responsable', groups: ['Responsable · Identificación', 'Responsable · Datos personales', 'Responsable · Otros datos'] },
+        { k: 'dir', title: 'Contacto y dirección', groups: ['Estudiante · Dirección', 'Responsable · Contacto y dirección'] },
+        { k: 'hog', title: 'Datos del hogar', groups: ['Estudiante · Otros datos'] },
+        { k: 'ing', title: 'Grado y sección', groups: ['Datos de ingreso'] }];
+      const els = new Map(), home = new Map(); // home: clave -> { main, extra }
+      const toolsOf = {
+        est: () => [sinNieBox(() => paintState())],
+        resp: () => [h('button', { class: 'btn ghost small', type: 'button', onclick: pickResp }, 'Usar un responsable ya registrado')],
+        dir: () => [h('button', { class: 'btn ghost small', type: 'button', onclick: () => copyAddress('Resp', 'Est') }, 'Copiar dirección del responsable al estudiante'),
+          h('button', { class: 'btn ghost small', type: 'button', onclick: () => copyAddress('Est', 'Resp') }, 'Copiar dirección del estudiante al responsable'),
+          h('button', { class: 'btn ghost small', type: 'button', onclick: () => pickAddress('Est') }, 'Copiar de otro alumno')]
       };
       const status = h('span', {});
-      const only = h('input', { type: 'checkbox' }); only.checked = !!ui.rapidOnly;
-      function paintState() {
-        const miss = new Set(missingOf(rec).map(m => m.key)), n = missingOf(rec).length;
-        status.className = 'pill2 ' + (n ? 'bad' : 'ok'); status.textContent = n ? `Faltan ${n} obligatorios` : 'Obligatorios completos';
-        els.forEach((el, k) => { el.classList.toggle('missing', miss.has(k) && !!BYKEY[k].req && !trim(d[k])); });
+      const missSet = () => new Set(missingOf(rec).map(m => m.key));
+      const secEls = [];
+      const miss0 = missSet(), hasId0 = EST_IDS.some(k => trim(d[k])) || d[SINNIE] === 'Sí';
+      for (const S of SECS) {
+        const cols = COLS.filter(c => S.groups.includes(c.group) && c.system !== 'Interno' && sysVisible(c));
+        const main = h('div', { class: 'grid' }), extra = h('div', { class: 'grid' });
+        const moreBtn = h('button', { class: 'linkbtn', type: 'button' });
+        const det = h('details', { class: 'acc' });
+        const pill = h('span', { class: 'pill2' }), ico = h('span', { class: 'acc-i' });
+        for (const c of cols) {
+          const f = field(c, d, afterRapid); f.hidden = !visible(c, d); els.set(c.key, f);
+          const isShown = miss0.has(c.key) || A.shown.has(c.key) || (S.k === 'est' && EST_IDS.includes(c.key) && !hasId0);
+          if (isShown) A.shown.add(c.key);
+          (isShown ? main : extra).append(f); home.set(c.key, { main, extra, S: S.k });
+        }
+        const paintMore = () => { const n = extra.querySelectorAll('.field:not([hidden])').length; moreBtn.textContent = (A.more[S.k] ? 'Ocultar' : 'Ver') + ` los demás campos (${n})`; moreBtn.hidden = !n; extra.hidden = !A.more[S.k]; };
+        moreBtn.onclick = () => { A.more[S.k] = !A.more[S.k]; paintMore(); };
+        const keys = cols.map(c => c.key);
+        const paintSec = () => {
+          const m = missSet(), n = keys.filter(k => m.has(k)).length;
+          pill.className = 'pill2 ' + (n ? 'bad' : 'ok'); pill.textContent = n ? `Falta${n > 1 ? 'n' : ''} ${n}` : 'Completo'; ico.textContent = n ? '⚠' : '✔'; ico.className = 'acc-i ' + (n ? 'bad' : 'ok');
+          paintMore();
+        };
+        det.open = A.open[S.k] != null ? A.open[S.k] : keys.some(k => miss0.has(k));
+        A.open[S.k] = det.open; det.addEventListener('toggle', () => { A.open[S.k] = det.open; });
+        det.append(h('summary', {}, ico, h('b', {}, S.title), pill),
+          toolsOf[S.k] ? h('div', { class: 'rapid-tools acc-tools' }, toolsOf[S.k]()) : null, main, h('div', { class: 'acc-more' }, moreBtn), extra);
+        secEls.push({ det, keys, paintSec, S, main, extra });
       }
-      function applyOnly() {
-        const miss = new Set(missingOf(rec).map(m => m.key)), hasId = EST_IDS.some(k => trim(d[k]));
-        els.forEach((el, k) => { const hide = ui.rapidOnly && !miss.has(k) && !(EST_IDS.includes(k) && !hasId && !d[SINNIE]); el.hidden = hide || !visible(BYKEY[k], d); });
+      function paintState() {
+        const m = missSet(), n = m.size;
+        status.className = 'pill2 ' + (n ? 'bad' : 'ok'); status.textContent = n ? `Faltan ${n} obligatorios` : 'Obligatorios completos';
+        els.forEach((el, k) => {
+          el.hidden = !visible(BYKEY[k], d);
+          el.classList.toggle('missing', m.has(k) && !!BYKEY[k].req && !trim(d[k]));
+          if (m.has(k) && !A.shown.has(k)) { A.shown.add(k); const hm = home.get(k); if (hm) hm.main.append(el); }
+        });
+        secEls.forEach(x => x.paintSec());
+        if (barN) barN.textContent = n ? `Faltan ${n} obligatorios` : 'Todo completo';
+      }
+      function nextPending() {
+        const list = [...wrap.querySelectorAll('.field.missing:not([hidden])')];
+        if (!list.length) return toast('No falta ningún obligatorio.');
+        const cur = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.field') : null;
+        const idx = cur ? list.indexOf(cur) : -1;
+        const el = list[(idx + 1) % list.length];
+        const det = el.closest('details'); if (det && !det.open) det.open = true;
+        const inp = el.querySelector('input, select, textarea'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (inp) inp.focus({ preventScroll: true });
       }
       function afterRapid(c) { after(c); paintState(); }
-      only.addEventListener('change', () => { ui.rapidOnly = only.checked; applyOnly(); paintState(); });
+      let barN = null;
       const wrap = h('div', {},
-        h('div', { class: 'rapid-bar' }, h('b', {}, 'Llenado rápido · solo lo obligatorio'), status,
-          h('label', { class: 'note', style: 'display:flex;gap:6px;align-items:center' }, only, 'Ver solo lo que falta'),
-          h('span', { class: 'sp' }),
+        h('div', { class: 'rapid-bar' }, h('b', {}, 'Llenado rápido'), status, h('span', { class: 'sp' }),
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.full = true; render(); } }, 'Ficha completa por pasos')),
-        sect('Estudiante', pick('Est'), [
-          sinNieBox(() => { paintState(); applyOnly(); }),
-          h('button', { class: 'btn ghost small', type: 'button', onclick: () => copyAddress('Resp', 'Est') }, 'Copiar dirección del responsable'),
-          h('button', { class: 'btn ghost small', type: 'button', onclick: () => pickAddress('Est') }, 'Copiar de otro alumno')]),
-        sect('Responsable', pick('Resp'), [
-          h('button', { class: 'btn ghost small', type: 'button', onclick: pickResp }, 'Usar un responsable ya registrado'),
-          h('button', { class: 'btn ghost small', type: 'button', onclick: () => copyAddress('Est', 'Resp') }, 'Copiar dirección del estudiante')]),
-        sect('Grado y sección', ING),
-        obsBox());
-      rapidEl = wrap; paintState(); if (ui.rapidOnly) applyOnly();
+        ...secEls.map(x => x.det),
+        obsBox(),
+        h('div', { class: 'acc-bar' },
+          h('button', { class: 'btn ghost', type: 'button', onclick: nextPending }, 'Siguiente pendiente'),
+          barN = h('span', { class: 'note' }), h('span', { class: 'sp' }),
+          h('button', { class: 'btn', type: 'button', title: 'Atajo: Ctrl + Enter', onclick: () => ui.ctrlEnter && ui.ctrlEnter() }, 'Completar ', h('kbd', {}, 'Ctrl+Enter'))));
+      rapidEl = wrap; paintState();
       return wrap;
     }
     function quickPanel() {
