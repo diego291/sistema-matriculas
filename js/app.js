@@ -116,7 +116,7 @@
   const baseIndex = b => { b._k = norm([b.data['Est - Primer apellido'], b.data['Est - Segundo apellido'], b.data['Est - Tercer apellido'], b.data['Est - Primer nombre'], b.data['Est - Segundo nombre'], b.data['Est - Tercer nombre']].join(' ').replace(/\s+/g, ' ')); b._n = trim(b.data['Est - NIE']).replace(/\D/g, ''); return b; };
   const idbOpen = () => new Promise((res, rej) => { try { const r = indexedDB.open('matriculas-base', 1); r.onupgradeneeded = () => r.result.createObjectStore('b', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
   async function baseLoad() {
-    try { const db = await idbOpen(); const got = await new Promise(res => { const q = db.transaction('b').objectStore('b').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); }); if (!baseList.length) { baseList = got; baseList.forEach(baseIndex); render(); } } catch (e) { /* sin base local */ }
+    try { const db = await idbOpen(); const got = await new Promise(res => { const q = db.transaction('b').objectStore('b').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); }); if (!baseList.length) { baseList = got; baseList.forEach(baseIndex); renderSoft(); } } catch (e) { /* sin base local */ }
   }
   async function baseSave() {
     try { const db = await idbOpen(); const tx = db.transaction('b', 'readwrite'); const st = tx.objectStore('b'); st.clear(); baseList.forEach(b => st.put({ id: b.id, updated: b.updated, data: b.data })); } catch (e) { /* sin IndexedDB: la base se vuelve a bajar al sincronizar */ }
@@ -240,7 +240,7 @@
         if (rr.data && rr.data['Matrícula - Origen'] === ORIGEN_BASE && !local.has(rr.id)) { baseRemote.push(baseIndex({ id: rr.id, updated: rr.updated, data: rr.data })); continue; }
         const lr = local.get(rr.id);
         if (!lr) { records.push({ id: rr.id, updated: rr.updated, data: rr.data }); added++; }
-        else if ((rr.updated || '') > (lr.updated || '') && !queue.up.includes(rr.id)) { lr.data = rr.data; lr.updated = rr.updated; updated++; }
+        else if ((rr.updated || '') > (lr.updated || '') && !queue.up.includes(rr.id)) { Object.keys(lr.data).forEach(k => delete lr.data[k]); Object.assign(lr.data, rr.data); lr.updated = rr.updated; updated++; }
       }
       for (const lr of records) if (applyFixed(lr)) { lr.updated = now(); if (!queue.up.includes(lr.id)) queue.up.push(lr.id); }
       const rids = new Set(remote.map(r => r.id));
@@ -248,7 +248,7 @@
       baseList = baseRemote; baseSave();
       saveQueue(); store(LS.rec, records);
       await flush();
-      render();
+      renderSoft();
       if (showToast) toast(`Sincronizado: ${added} nuevos, ${updated} actualizados. Base de consulta: ${baseList.length} alumnos.`);
     } catch (e) {
       setStatus('bad', 'No se pudo conectar');
@@ -353,6 +353,15 @@
     refreshStatus(); paintBadge();
     const view = $('#view');
     view.replaceChildren(ui.view === 'form' && rec$(ui.id) ? formView(rec$(ui.id)) : listView());
+  }
+
+  /** Re-dibuja sin molestar: en una ficha abierta no toca nada (no pierde lo que se está escribiendo ni el scroll); en la lista conserva scroll y cursor. */
+  function renderSoft() {
+    if (ui.view === 'form') { refreshStatus(); paintBadge(); return; }
+    const y = window.scrollY, ae = document.activeElement;
+    const isSearch = ae && ae.matches && ae.matches('input[type=search]:not(.ms-q)'); const pos = isSearch ? ae.selectionStart : 0;
+    render(); window.scrollTo(0, y);
+    if (isSearch) { const q = $('input[type=search]'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
   }
 
   const today = () => { const t = new Date(); return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`; };
