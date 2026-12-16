@@ -845,9 +845,9 @@
       det.open = !!ui.avOpen; det.addEventListener('toggle', () => { ui.avOpen = det.open; });
       return det;
     }
-    const mkTable = () => h('table', {},
+    const mkTable = (list) => h('table', {},
       h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'Matriculado en', 'Físico', 'Documentos', 'Observaciones', ''].map(t => h('th', {}, t)))),
-      h('tbody', {}, rows.slice(0, ui.limit).map(r => {
+      h('tbody', {}, list.slice(0, ui.limit).map(r => {
         const miss = missingOf(r);
         return h('tr', { class: 'row', onclick: () => openRec(r.id) },
           h('td', {}, listName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
@@ -893,7 +893,15 @@
       const t = h('table', { class: 'dktable' }, h('thead', {}, h('tr', {}, h('th', {}, 'Estudiante'), h('th', {}, 'Sección'), ...ths, h('th', {}, 'Resumen'), h('th', {}, ''))), h('tbody', {}, body));
       paintHead(); return t;
     }
-    const table = ui.listMode === 'docs' ? docsTable(rows) : mkTable();
+    const moreBtns = (n) => n > ui.limit ? h('div', { class: 'more' }, h('button', { class: 'btn', onclick: () => { ui.limit += 100; const y = window.scrollY; render(); window.scrollTo(0, y); } }, `Mostrar 100 más (quedan ${n - ui.limit})`), ' ', h('button', { class: 'btn ghost', onclick: () => { ui.limit = rows.length; const y = window.scrollY; render(); window.scrollTo(0, y); } }, 'Mostrar todos')) : null;
+    const group = (key, title, cls, list, openDef) => {
+      const det = h('details', { class: 'grp ' + cls }, h('summary', {}, h('span', { class: 'grp-t' }, title), h('span', { class: 'grp-n' }, String(list.length))),
+        list.length ? h('div', { class: 'table-wrap' }, mkTable(list), moreBtns(list.length)) : h('div', { class: 'grp-empty' }, cls === 'ok' ? 'Aún no hay alumnos completados en este filtro.' : 'No quedan pendientes en este filtro.'));
+      det.open = ui[key] == null ? openDef : ui[key]; det.addEventListener('toggle', () => { ui[key] = det.open; });
+      return det;
+    };
+    const pendRows = ui.listMode === 'docs' ? [] : rows.filter(r => missingOf(r).length), okRows = ui.listMode === 'docs' ? [] : rows.filter(r => !missingOf(r).length);
+    const table = ui.listMode === 'docs' ? docsTable(rows) : h('div', { class: 'grps' }, group('gPend', 'Pendientes de completar', 'pend', pendRows, true), group('gOk', 'Completados', 'ok', okRows, false));
 
     let nVer = 0, nDocs = 0, nFalta = 0, nNuevo = 0, nOk = 0, nObs = 0, nAmb = 0, nNin = 0;
     for (const r of records) {
@@ -920,7 +928,7 @@
         h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
       blockBar,
       baseBox,
-      rows.length ? h('div', { class: 'table-wrap' }, table, rows.length > ui.limit ? h('div', { class: 'more' }, h('button', { class: 'btn', onclick: () => { ui.limit += 100; const y = window.scrollY; render(); window.scrollTo(0, y); } }, `Mostrar 100 más (quedan ${rows.length - ui.limit})`), ' ', h('button', { class: 'btn ghost', onclick: () => { ui.limit = rows.length; const y = window.scrollY; render(); window.scrollTo(0, y); } }, 'Mostrar todos')) : null)
+      rows.length ? (ui.listMode === 'docs' ? h('div', { class: 'table-wrap' }, table, moreBtns(rows.length)) : table)
         : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados en la lista de matrícula.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
   }
 

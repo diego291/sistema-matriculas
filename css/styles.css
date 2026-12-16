@@ -262,3 +262,16 @@ td.mat{white-space:nowrap}
 .fbar .ms-pop{z-index:40}
 @media (max-width:700px){.fbar input[type=search]{flex:1 1 100%;max-width:none}}
 @media (max-width:700px){.top{position:static}.fbar{top:0!important}}
+
+/* lista dividida: pendientes / completados */
+.grps{display:flex;flex-direction:column;gap:12px}
+.grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;font-weight:600;user-select:none}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary::before{content:'▸';font-size:14px;transition:transform .15s}
+.grp[open]>summary::before{transform:rotate(90deg)}
+.grp[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.grp.pend>summary{background:#fff4d6;color:#8a5a00;border:1px solid #f1d58a}
+.grp.ok>summary{background:#e3f5ea;color:#1b6b3a;border:1px solid #b5e0c5}
+.grp-n{margin-left:auto;font-weight:700}
+.grp>.table-wrap{border-top-left-radius:0;border-top-right-radius:0;border-top:0}
+.grp-empty{padding:14px;background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;color:var(--muted)}

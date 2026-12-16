@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161926';
+window.APP_VERSION = '202612161935';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Lista dividida: pendientes y completados', items: [
+    'La lista se separa en dos grupos desplegables: «Pendientes de completar» (abierto) y «Completados» (cerrado), con su contador. Completado = todos los obligatorios llenos. Cada grupo sigue en orden alfabético y respeta los filtros.'] },
   { fecha: '16/12/2026', titulo: 'Al completar, vuelve a la lista', items: [
     'Al marcar «Expediente completo y coincide» (o cargado en SIGES y Pacamara en nuevo ingreso) sale un mensaje de matrícula completada y se regresa al inicio de la lista, con los filtros de ciclo, grado y sección a la vista.'] },
   { fecha: '16/12/2026', titulo: 'Barra de búsqueda fija', items: [
