@@ -15,6 +15,16 @@
   const DOCS = [['Matrícula - Doc Partida', 'Partida de nacimiento'], ['Matrícula - Doc DUI responsable', 'DUI del responsable'], ['Matrícula - Doc Foto', 'Foto'], ['Matrícula - Doc Certificado', 'Certificado de promoción'], ['Matrícula - Doc Conducta', 'Constancia de conducta'], ['Matrícula - Doc NIE', 'NIE (copia)']];
   const docsMissing = d => DOCS.filter(([k]) => d[k] === 'Falta').map(x => x[1]);
   const docsPending = d => DOCS.filter(([k]) => !d[k]).length;
+  const OBS_DOCS = 'Docs faltantes: ';
+  /** Mantiene en Observaciones una línea con los documentos marcados como «Falta». */
+  function syncObsDocs(d) {
+    const miss = docsMissing(d);
+    const lines = String(d[OBS] || '').split('\n').filter(l => !l.startsWith(OBS_DOCS));
+    if (miss.length) lines.push(OBS_DOCS + miss.join(', '));
+    const v = lines.join('\n').trim();
+    if (v) d[OBS] = v; else delete d[OBS];
+    if (ui.obsTa && ui.obsTa.isConnected) ui.obsTa.value = d[OBS] || '';
+  }
   const DOC_CHIPS = ['Falta partida de nacimiento', 'Falta DUI del responsable', 'Falta foto', 'Falta certificado de promoción', 'Falta NIE', 'Falta constancia de conducta'];
   const LS = { rec: 'matricula.records.v1', cfg: 'matricula.config.v1', q: 'matricula.queue.v1' };
 
@@ -611,7 +621,7 @@
       const cols = COLS.filter(c => c.system !== 'Interno' && (c.system === 'Ambos' || c.system === (sys === 'siges' ? 'SIGES' : 'Pacamara')) && trim(sys === 'siges' ? c.siges : c.pac));
       const tabs = h('div', { class: 'seg' }, [['siges', 'SIGES'], ['pac', 'Pacamara']].map(([k, t]) => h('button', { type: 'button', class: 'segb' + (sys === k ? ' on ok' : ''), onclick: () => { sys = k; paint(); } }, t + (trim(d[k === 'siges' ? CARG.siges : CARG.pac]) ? ' ✔' : ''))));
       const done = trim(d[mark]);
-      const bar = h('div', { class: 'loadbar' }, tabs,
+      const bar = h('div', { class: 'loadbar' }, tabs, h('button', { class: 'btn ghost small', type: 'button', title: 'Copia los datos de este alumno para el script de autollenado', onclick: () => { copyText(JSON.stringify(scriptPayload([rec], sys))); toast('Datos copiados para el script.'); } }, 'Copiar para el script'),
         done ? h('span', { class: 'tag ok' }, 'Cargado: ' + done) : h('span', { class: 'tag bad' }, 'Falta cargar'),
         h('button', { class: 'btn' + (done ? ' ghost' : ''), type: 'button', onclick: () => {
           const who = operator(); if (!who) return;
@@ -635,6 +645,41 @@
     };
     paint();
     openModal('Cargar en SIGES / Pacamara · ' + listName(d), body);
+  }
+
+  // ---------- datos para el script de autollenado ----------
+  function scriptPayload(list, sys) {
+    return {
+      v: 1, sistema: sys, creado: new Date().toISOString(),
+      alumnos: list.map(r => ({
+        id: r.id, nombre: listName(r.data) || '(sin nombre)', completo: !missingOf(r).length,
+        items: COLS.filter(c => c.system !== 'Interno' && (c.system === 'Ambos' || c.system === (sys === 'siges' ? 'SIGES' : 'Pacamara')) && trim(sys === 'siges' ? c.siges : c.pac) && trim(r.data[c.key]))
+          .map(c => ({ key: c.key, scope: c.key.split(' - ')[0], name: String(sys === 'siges' ? c.siges : c.pac).replace(/\*$/, '').trim(), value: forSystem(c, r.data[c.key], sys), kind: c.kind }))
+      }))
+    };
+  }
+  function openScriptData(rows) {
+    let sys = 'siges', onlyOk = true;
+    const box = h('div', {});
+    const paint = () => {
+      const list = onlyOk ? rows.filter(r => !missingOf(r).length) : rows;
+      const json = JSON.stringify(scriptPayload(list, sys));
+      const rd = (v, t) => { const i = h('input', { type: 'radio', name: 'sysd' }); i.checked = sys === v; i.addEventListener('change', () => { sys = v; paint(); }); return h('label', { style: 'margin-right:14px' }, i, ' ' + t); };
+      const ck = h('input', { type: 'checkbox' }); ck.checked = onlyOk; ck.addEventListener('change', () => { onlyOk = ck.checked; paint(); });
+      box.replaceChildren(
+        h('p', { class: 'note' }, 'Prepara los datos del filtro actual para el script de autollenado. El script rellena el formulario pero nunca guarda: tú revisas y guardas.'),
+        h('div', { style: 'margin:8px 0' }, rd('siges', 'Para SIGES'), rd('pac', 'Para Pacamara')),
+        h('label', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:8px' }, ck, `Solo alumnos con obligatorios completos (${rows.filter(r => !missingOf(r).length).length} de ${rows.length})`),
+        h('div', { class: 'note' }, `${list.length} alumnos · ${Math.round(json.length / 1024)} KB`),
+        h('div', { style: 'margin:10px 0;display:flex;gap:8px;flex-wrap:wrap' },
+          h('button', { class: 'btn', disabled: !list.length, onclick: () => { copyText(json); toast('Datos copiados. Pégalos en el script.'); } }, 'Copiar datos'),
+          h('a', { class: 'btn ghost', href: 'autollenado.js?v=' + (window.APP_VERSION || ''), download: 'autollenado.js' }, 'Descargar el script')),
+        h('ol', { class: 'note', style: 'padding-left:18px' },
+          h('li', {}, 'Abre el formulario del alumno en SIGES o Pacamara.'),
+          h('li', {}, 'Pega el script en la consola del navegador (F12) o instálalo en Tampermonkey.'),
+          h('li', {}, 'Pega los datos que copiaste, elige al alumno y toca «Rellenar». Revisa los avisos y guarda tú.')));
+    };
+    paint(); openModal('Datos para el script de autollenado', box);
   }
 
   function printDocs(rows) {
@@ -758,7 +803,7 @@
       return det;
     };
     const cicSel = multi('ciclo', 'Ciclo', ciclos), graSel = multi('grado', 'Grado', grados), secSel = multi('sec', 'Sección', secs);
-    const STATES = [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['m_falta', 'Falta en SIGES o en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Datos completos']];
+    const STATES = [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['m_falta', 'Falta en SIGES o en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Completados (obligatorios llenos)']];
     const stName = v => (STATES.find(x => x[0] === v) || [])[1] || '';
     const estSel = (() => {
       const det = h('details', { class: 'ms' + (ui.status ? ' on' : '') }); det.open = ui.openMs === 'estado';
@@ -805,7 +850,7 @@
         return h('tr', { class: 'row', onclick: () => openRec(r.id) },
           h('td', {}, listName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
           h('td', {}, trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '—'),
-          h('td', {}, miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length}`) : h('span', { class: 'tag ok' }, 'Completo')),
+          h('td', {}, miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length}`) : h('span', { class: 'tag ok', title: 'Todos los campos obligatorios de SIGES y Pacamara están llenos' }, '✔ Completado')),
           h('td', { class: 'mat' },
             h('span', { class: 'pill ' + (inSiges(r.data) ? 'on' : 'off'), title: inSiges(r.data) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, 'SIGES'),
             h('span', { class: 'pill ' + (inPaca(r.data) ? 'on' : 'off'), title: inPaca(r.data) ? 'Con sección asignada en Pacamara: ' + r.data['Ingreso - Sección actual (referencia)'] : 'Sin sección en Pacamara' }, 'Pacamara')),
@@ -836,10 +881,10 @@
         const cells = DOCS.map(([k, t]) => {
           const b = h('button', { type: 'button', class: 'dk', title: `${t}: toca para cambiar (vacío → recibido → falta → no aplica)` });
           const paint = () => { const [sym, cls] = DSYM[r.data[k] || '']; b.textContent = sym; b.className = 'dk ' + cls; b.setAttribute('aria-label', `${t}: ${r.data[k] || 'sin revisar'}`); };
-          b.addEventListener('click', () => { r.data[k] = DNEXT[r.data[k] || '']; touch(r); paint(); sumTd.replaceChildren(sumEl(r)); paintHead(); });
+          b.addEventListener('click', () => { r.data[k] = DNEXT[r.data[k] || '']; syncObsDocs(r.data); touch(r); paint(); sumTd.replaceChildren(sumEl(r)); paintHead(); });
           paint(); b._paint = paint; return h('td', { class: 'dkc' }, b);
         });
-        const all = h('button', { type: 'button', class: 'btn ghost small', title: 'Marcar todos como recibidos (menos los que no aplican)', onclick: () => { DOCS.forEach(([k]) => { if (r.data[k] !== 'No aplica') r.data[k] = 'Recibido'; }); touch(r); cells.forEach(td => td.firstChild._paint()); sumTd.replaceChildren(sumEl(r)); paintHead(); } }, 'Todos ✔');
+        const all = h('button', { type: 'button', class: 'btn ghost small', title: 'Marcar todos como recibidos (menos los que no aplican)', onclick: () => { DOCS.forEach(([k]) => { if (r.data[k] !== 'No aplica') r.data[k] = 'Recibido'; }); syncObsDocs(r.data); touch(r); cells.forEach(td => td.firstChild._paint()); sumTd.replaceChildren(sumEl(r)); paintHead(); } }, 'Todos ✔');
         tr.append(h('td', {}, h('a', { href: '#', onclick: e => { e.preventDefault(); openRec(r.id); } }, listName(r.data) || '(sin nombre)')), h('td', {}, secOf(r.data) || '—'), ...cells, sumTd, h('td', {}, all));
         return tr;
       });
@@ -865,6 +910,7 @@
       h('div', { class: 'toolbar' },
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
         h('button', { class: 'btn' + (ui.listMode === 'docs' ? '' : ' ghost'), title: 'Casillas de documentos por alumno, directo en la lista', onclick: () => { ui.listMode = ui.listMode === 'docs' ? '' : 'docs'; render(); } }, ui.listMode === 'docs' ? '☰ Volver a la tabla' : '☑ Checklist de documentos'),
+        h('button', { class: 'btn ghost', title: 'Copia los datos del filtro actual para el script que rellena SIGES y Pacamara', onclick: () => openScriptData(rows) }, '⚙ Datos para el script'),
         ui.listMode === 'docs' ? h('button', { class: 'btn ghost', title: 'Imprime este checklist con el estado de cada documento', onclick: () => printDocs(rows) }, '🖨 Imprimir checklist') : null,
         h('button', { class: 'btn ghost', title: 'Imprime quiénes deben documentos, por grado y sección, con teléfono del responsable', onclick: () => printMissing(rows) }, '🖨 Documentos faltantes'),
         h('span', { class: 'sp' }),
@@ -1074,15 +1120,15 @@
     function obsBox() {
       const c = BYKEY[OBS];
       const f = field(c, d, after);
-      const ta = f.querySelector('textarea'); ta.rows = 3; ta.placeholder = 'Documentos que faltan, acuerdos con la familia, avisos…';
+      const ta = f.querySelector('textarea'); ta.rows = 3; ta.placeholder = 'Documentos que faltan, acuerdos con la familia, avisos…'; ui.obsTa = ta;
       const docs = h('div', { class: 'docs' });
       const paintDocs = () => {
         docs.replaceChildren(...DOCS.map(([k, t]) => h('div', { class: 'docrow' }, h('span', {}, t),
           h('span', { class: 'seg' }, ['Recibido', 'Falta', 'No aplica'].map(v => h('button', { type: 'button', class: 'segb ' + (d[k] === v ? 'on ' + (v === 'Falta' ? 'bad' : v === 'Recibido' ? 'ok' : 'na') : ''), onclick: () => {
-            d[k] = d[k] === v ? '' : v; touch(rec); savedEl.textContent = 'Guardado'; paintDocs(); if (ui.valPaint) ui.valPaint();
+            d[k] = d[k] === v ? '' : v; syncObsDocs(d); touch(rec); savedEl.textContent = 'Guardado'; paintDocs(); if (ui.valPaint) ui.valPaint();
           } }, v))))),
           h('div', { class: 'docbtns' },
-            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { DOCS.forEach(([k]) => { d[k] = 'Recibido'; }); touch(rec); savedEl.textContent = 'Guardado'; paintDocs(); if (ui.valPaint) ui.valPaint(); } }, 'Todos recibidos'),
+            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { DOCS.forEach(([k]) => { d[k] = 'Recibido'; }); syncObsDocs(d); touch(rec); savedEl.textContent = 'Guardado'; paintDocs(); if (ui.valPaint) ui.valPaint(); } }, 'Todos recibidos'),
             h('span', { class: 'hint' }, docsMissing(d).length ? 'Faltan: ' + docsMissing(d).join(', ') : docsPending(d) ? `${docsPending(d)} sin revisar` : 'Documentos al día')));
       };
       ui.docsPaint = paintDocs; paintDocs();
@@ -1108,7 +1154,7 @@
         } else {
           const ok = d[V.docs] === DOCS_OK, falta = d[V.docs] === DOCS_FALTA;
           const mark = (estado) => h('button', { class: 'btn' + (estado === DOCS_OK ? '' : ' ghost'), type: 'button', onclick: () => {
-            if (estado === DOCS_OK) DOCS.forEach(([k]) => { if (!d[k]) d[k] = 'Recibido'; });
+            if (estado === DOCS_OK) { DOCS.forEach(([k]) => { if (!d[k]) d[k] = 'Recibido'; }); syncObsDocs(d); }
             if (setVerified(rec, estado)) { paint(); if (ui.docsPaint) ui.docsPaint(); toast('Marcado: ' + estado); } } }, estado === DOCS_OK ? '✔ Expediente completo y coincide' : '✔ Verificado, faltan documentos');
           body.push(h('h3', {}, 'Verificación contra expediente'),
             h('div', { class: 'valrow' }, h('span', {}, 'Estado'),

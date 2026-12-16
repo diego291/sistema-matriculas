@@ -1,6 +1,11 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161901';
+window.APP_VERSION = '202612161916';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Script de autollenado y marca de completados', items: [
+    'Botón «⚙ Datos para el script»: copia los datos del filtro (solo completados, si quieres) para SIGES o Pacamara. También hay «Copiar para el script» dentro de «Cargar».',
+    'Nuevo script autollenado.js: rellena el formulario campo por campo, salta el que falle y te deja un reporte. Nunca guarda: tú revisas y guardas. NIE y DUI los escribes tú, salvo que marques la casilla.',
+    'Los alumnos con todos los obligatorios llenos aparecen como «✔ Completado» y se pueden filtrar.',
+    'Los documentos marcados como «Falta» se anotan solos en Observaciones («Docs faltantes: …»).'] },
   { fecha: '16/12/2026', titulo: 'Checklist de documentos', items: [
     'Botón «☑ Checklist de documentos» en la lista: una fila por alumno con casillas para Partida, DUI del responsable, Foto, Certificado, Conducta y NIE. Un toque cambia: vacío → ✔ recibido → ✗ falta → N/A.',
     '«Todos ✔» por alumno, contador por columna y resumen (Completo / Faltan / Sin revisar). Respeta los filtros de ciclo, grado y sección.',
