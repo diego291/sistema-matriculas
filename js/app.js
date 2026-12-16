@@ -972,17 +972,31 @@
         ui.listMode === 'docs' ? h('button', { class: 'btn ghost', title: 'Imprime este checklist con el estado de cada documento', onclick: () => printDocs(rows) }, '🖨 Imprimir checklist') : null,
         h('button', { class: 'btn ghost', title: 'Imprime quiénes deben documentos, por grado y sección, con teléfono del responsable', onclick: () => printMissing(rows) }, '🖨 Documentos faltantes'),
         h('span', { class: 'sp' }),
-        h('button', { class: 'btn', title: 'Alumno nuevo: se llena en la misma ficha con todos los obligatorios', onclick: () => newRec() }, '+ Nuevo estudiante')),
+        h('button', { class: 'btn', title: 'Alumno nuevo: se llena en la misma ficha con todos los obligatorios', onclick: askNewRec }, '+ Nuevo estudiante')),
       blockBar,
       baseBox,
       rows.length ? (ui.listMode === 'docs' ? h('div', { class: 'table-wrap' }, table, moreBtns(rows.length)) : table)
         : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados en la lista de matrícula.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
   }
 
-  function newRec(extra) {
-    const r = { id: uid(), updated: now(), data: Object.assign(newData(), { [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }, filterData(), blockData(), extra || {}) };
+  function newRec(extra, useFilter) {
+    const r = { id: uid(), updated: now(), data: Object.assign(newData(), { [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }, useFilter ? filterData() : {}, blockData(), extra || {}) };
     records.push(r); touch(r);
     openRec(r.id, true);
+  }
+  /** «+ Nuevo estudiante»: si la lista está filtrada a un grado o sección, pregunta si se matricula ahí y, si sí, llena esos datos. */
+  function askNewRec() {
+    const fd = filterData(), g = fd['Ingreso - Grado'], sc = fd['Ingreso - Sección'];
+    if (!g && !sc) return newRec();
+    const lbl = [g, sc].filter(Boolean).join(' · ');
+    const go = use => { closeModal(); newRec(null, use); };
+    const body = h('div', {},
+      h('p', {}, '¿Quieres matricular a este alumno en ', h('b', {}, lbl), '?'),
+      h('p', { class: 'note' }, 'Si dices que sí, se llenan solos el nivel, ciclo, modalidades, grado, año lectivo y sección que corresponden.'),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' },
+        h('button', { class: 'btn', type: 'button', onclick: () => go(true) }, `Sí, matricular en ${lbl}`),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => go(false) }, 'No, lo elijo después')));
+    openModal('Nuevo estudiante', body);
   }
   function dupRec(id) {
     const src = rec$(id); if (!src) return;
@@ -1390,7 +1404,7 @@
           wide() && ui.rail === false ? h('button', { class: 'btn ghost', title: 'Mostrar la lista de alumnos a un lado', onclick: () => { ui.rail = true; render(); } }, '☰ Mostrar lista') : null,
           !quick && ui.full ? h('button', { class: 'btn ghost', title: 'Una sola página con lo obligatorio', onclick: () => { ui.full = false; render(); } }, '⚡ Llenado rápido') : null,
           h('button', { class: 'btn ghost', onclick: backToList }, '← Lista'),
-          h('button', { class: 'btn', onclick: () => { backToList(); newRec(); } }, 'Guardar y nuevo'))),
+          h('button', { class: 'btn', onclick: () => { backToList(); askNewRec(); } }, 'Guardar y nuevo'))),
       h('div', { id: 'lockBar', class: 'warn', hidden: true }),
       matchEl,
       quick ? quickPanel() : !ui.full ? rapidPanel() : h('div', {}, obsBox(), h('div', { class: 'layout' }, navEl, panel)),
