@@ -144,3 +144,9 @@ td.actions{text-align:right}
 .avrow{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;cursor:pointer;font-size:13px}
 .avrow:hover{background:#f2f5fa}.avrow span{width:110px}.avrow em{font-style:normal;width:56px;text-align:right;color:#567}
 .avrow .bar{flex:1;height:8px;background:#e6ebf2;border-radius:4px;overflow:hidden}.avrow .bar i{display:block;height:100%;background:#2e9d5b}
+
+.badge-n{display:inline-block;min-width:18px;padding:0 6px;margin-left:4px;border-radius:9px;background:#ff5a4d;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.act{display:flex;flex-direction:column;max-height:65vh;overflow:auto}
+.act-row{display:flex;gap:12px;padding:9px 6px;border-bottom:1px solid #eef1f5;cursor:pointer}
+.act-row:hover{background:#f5f8fc}.act-row.fresh{background:#f1f8ff;border-left:3px solid #1f5fbf}
+.act-t{width:92px;color:#567;font-size:12px;flex:none;padding-top:2px}.act-m b{margin-right:8px}

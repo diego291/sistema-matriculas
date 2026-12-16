@@ -8,6 +8,7 @@
   const BYKEY = Object.fromEntries(COLS.map(c => [c.key, c]));
   const STEPS = S.groups.filter(g => !g.startsWith('Interno'));
   const OBS = 'Matrícula - Observaciones';
+  const EDBY = 'Matrícula - Última edición por';
   const V = { tipo: 'Matrícula - Tipo de ingreso', origen: 'Matrícula - Origen', siges: 'Matrícula - Estado SIGES', docs: 'Matrícula - Documentos físicos', fecha: 'Matrícula - Fecha verificación', por: 'Matrícula - Verificado por' };
   const DOCS_OK = 'Verificado completo', DOCS_FALTA = 'Verificado con faltantes';
   const isVerified = d => d[V.docs] === DOCS_OK || d[V.docs] === DOCS_FALTA;
@@ -132,6 +133,7 @@
   const rec$ = id => records.find(r => r.id === id);
   function touch(rec) {
     rec.updated = now();
+    rec.data[EDBY] = cfg.operator || askOperator() || 'Sin nombre';
     saveRecords();
     if (!queue.up.includes(rec.id)) { queue.up.push(rec.id); saveQueue(); }
     flushSoon();
@@ -303,16 +305,50 @@
 
   // ---------- vista: lista ----------
   function render() {
-    refreshStatus();
+    refreshStatus(); paintBadge();
     const view = $('#view');
     view.replaceChildren(ui.view === 'form' && rec$(ui.id) ? formView(rec$(ui.id)) : listView());
   }
 
   const today = () => { const t = new Date(); return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`; };
-  function operator() {
-    if (!cfg.operator) { const n = (prompt('¿Quién verifica? (tu nombre, queda registrado en cada matrícula)') || '').trim(); if (!n) return ''; cfg.operator = n; saveCfg(); }
-    return cfg.operator;
+  function askOperator() {
+    if (cfg.operator || cfg.asked) return cfg.operator || '';
+    cfg.asked = true; saveCfg();
+    const n = (prompt('¿Cuál es tu nombre? Queda registrado en tus cambios para que el equipo vea quién hizo qué.') || '').trim();
+    if (n) { cfg.operator = n; saveCfg(); }
+    return n;
   }
+  function operator() {
+    if (!cfg.operator) { cfg.asked = false; askOperator(); }
+    return cfg.operator || '';
+  }
+  // ---------- actividad reciente ----------
+  const parseTs = t => { const x = Date.parse(t || ''); return isNaN(x) ? 0 : x; };
+  const ago = t => {
+    const m = Math.round((Date.now() - parseTs(t)) / 60000);
+    if (m < 1) return 'ahora'; if (m < 60) return `hace ${m} min`; if (m < 1440) return `hace ${Math.round(m / 60)} h`;
+    return new Date(parseTs(t)).toLocaleString('es-SV', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  };
+  const recent = () => records.filter(r => r.data[EDBY]).sort((a, b) => parseTs(b.updated) - parseTs(a.updated));
+  function paintBadge() {
+    const seen = cfg.seenAt || 0;
+    const n = recent().filter(r => parseTs(r.updated) > seen && (r.data[EDBY] !== cfg.operator || !cfg.operator)).length;
+    const el = $('#actBadge'); if (!el) return;
+    el.textContent = n > 99 ? '99+' : String(n); el.hidden = !n;
+  }
+  function openActivity() {
+    const list = recent().slice(0, 80), seen = cfg.seenAt || 0;
+    const kind = r => r.data[V.fecha] && r.data[V.por] === r.data[EDBY] && Math.abs(parseTs(r.updated) - parseDate(r.data[V.fecha])) < 864e5 * 1.5 && isVerified(r.data) ? ['ok', 'Verificó'] : r.data[V.tipo] === 'Nuevo ingreso' ? ['new', 'Nuevo ingreso'] : ['', 'Editó'];
+    const body = list.length ? h('div', { class: 'act' }, list.map(r => {
+      const [cls, verb] = kind(r);
+      return h('div', { class: 'act-row' + (parseTs(r.updated) > seen ? ' fresh' : ''), onclick: () => { closeModal(); openRec(r.id); } },
+        h('div', { class: 'act-t' }, ago(r.updated)),
+        h('div', { class: 'act-m' }, h('b', {}, fullName(r.data) || '(sin nombre)'), h('span', { class: 'tag ' + cls }, verb), h('div', { class: 'note' }, [r.data[EDBY], [trim(r.data['Ingreso - Grado']), trim(r.data['Ingreso - Sección'])].filter(Boolean).join(' ')].filter(Boolean).join(' · '))));
+    })) : h('p', {}, 'Todavía no hay cambios hechos desde la web. Aquí aparecerán las matrículas que el equipo edite, verifique o agregue.');
+    openModal('Últimas actualizaciones', body);
+    cfg.seenAt = Date.now(); saveCfg(); paintBadge();
+  }
+  const parseDate = f => { const m = trim(f).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
   function setVerified(rec, estado) {
     const who = operator(); if (!who) return false;
     rec.data[V.docs] = estado; rec.data[V.fecha] = today(); rec.data[V.por] = who; touch(rec); return true;
@@ -707,6 +743,7 @@
   // ---------- arranque ----------
   $('#btnConfig').addEventListener('click', openConfig);
   $('#btnExport').addEventListener('click', exportCsv);
+  $('#btnActivity').addEventListener('click', openActivity);
   $('#btnSync').addEventListener('click', () => pull(true));
   $('#btnImport').addEventListener('click', () => $('#fileCsv').click());
   $('#fileCsv').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) importCsv(await f.text()); });

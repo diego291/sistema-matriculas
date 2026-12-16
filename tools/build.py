@@ -175,6 +175,7 @@ add("Matrícula - Estado SIGES", g, "Interno", "", "", "", "ESTADO_SIGES", "Resu
 add("Matrícula - Documentos físicos", g, "Interno", "", "", "", "DOCS_FISICOS", "Se marca al comparar este registro con el expediente físico.", "Pendiente")
 add("Matrícula - Fecha verificación", g, "Interno", "", "", "", DATE, "", "")
 add("Matrícula - Verificado por", g, "Interno", "", "", "", TXT, "", "")
+add("Matrícula - Última edición por", g, "Interno", "", "", "", TXT, "Se llena solo: quién hizo el último cambio desde la web.", "")
 
 # =================== Libro
 wb = Workbook()

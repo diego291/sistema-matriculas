@@ -2030,6 +2030,20 @@ window.SCHEMA = {
    "note": "",
    "example": "",
    "upper": false
+  },
+  {
+   "key": "Matrícula - Última edición por",
+   "label": "Última edición por",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "text",
+   "catalog": null,
+   "note": "Se llena solo: quién hizo el último cambio desde la web.",
+   "example": "",
+   "upper": false
   }
  ],
  "groups": [
