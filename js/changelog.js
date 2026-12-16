@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162107';
+window.APP_VERSION = '202612162115';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Sin NIE se ve claro', items: [
+    'Con «Aún no tiene NIE» marcada, el campo NIE queda en gris con «No aplica: aún no tiene NIE» y sin el asterisco de obligatorio.'] },
   { fecha: '16/12/2026', titulo: 'Nuevo estudiante pregunta por el grado y sección', items: [
     'Con la lista filtrada a un grado o sección, «+ Nuevo estudiante» (y «Guardar y nuevo») pregunta si se matricula ahí. Con «Sí», se llenan solos nivel, ciclo, modalidades, grado, año y sección; con «No», queda vacío. Sin filtro no pregunta.'] },
   { fecha: '16/12/2026', titulo: 'Una sola ficha para alumnos nuevos', items: [

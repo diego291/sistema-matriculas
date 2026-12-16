@@ -1076,9 +1076,11 @@
         h('div', {}, h('b', {}, '¿Es este alumno? '), listName(b.data), h('span', { class: 'note' }, ' · ' + [b._n && 'NIE ' + b._n, b.data['Est - Fecha nacimiento']].filter(Boolean).join(' · ')), h('div', { class: 'note' }, 'Ya está en la base de Pacamara. Puedes cargar todos sus datos.')),
         h('button', { class: 'btn small', onclick: () => loadFromBase(b) }, 'Cargar sus datos'))));
     }
+    const markNoNie = () => { const el = $('#view').querySelector('[data-key="Est - NIE"]'); if (el) el.classList.toggle('nonie', d[SINNIE] === 'Sí'); };
+    setTimeout(markNoNie, 0);
     const sinNieBox = (cb) => {
       const i = h('input', { type: 'checkbox' }); i.checked = d[SINNIE] === 'Sí';
-      i.addEventListener('change', () => { if (i.checked) d[SINNIE] = 'Sí'; else delete d[SINNIE]; touch(rec); savedEl.textContent = 'Guardado'; if (cb) cb(); else paintNav(); });
+      i.addEventListener('change', () => { if (i.checked) d[SINNIE] = 'Sí'; else delete d[SINNIE]; touch(rec); savedEl.textContent = 'Guardado'; markNoNie(); if (cb) cb(); else paintNav(); });
       return h('label', { class: 'sinnie', title: 'Para nuevo ingreso sin NIE todavía: deja de pedirse la identificación y el alumno puede quedar completado.' }, i, ' Nuevo ingreso: aún no tiene NIE');
     };
     if (!trim(d[MAIL]) && mailOf(d['Est - NIE'])) d[MAIL] = mailOf(d['Est - NIE']);   // solo en pantalla; se guarda cuando se edita
