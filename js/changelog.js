@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162055';
+window.APP_VERSION = '202612162102';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Alumnos nuevos ya no desaparecen del filtro', items: [
+    'Si la lista está filtrada a un grado, sección o ciclo, el alumno nuevo nace con esos valores (y el nivel, modalidades y año de ese grado), así que sigue apareciendo en la lista que estás viendo.',
+    'Grado y sección pasan a ser obligatorios.'] },
   { fecha: '16/12/2026', titulo: 'Se ve a quién le llenas cada sección', items: [
     'En la cabecera de cada sección del llenado rápido aparece el nombre completo y el NIE del alumno, o el nombre y DUI del responsable, según la sección.'] },
   { fecha: '16/12/2026', titulo: 'Secciones completas muestran lo obligatorio', items: [

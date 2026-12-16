@@ -84,6 +84,18 @@
   const BLOCK_KEYS = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Sección', 'Ingreso - Año lectivo'];
   const blockData = () => Object.assign({}, cfg.block || {});
   const blockLabel = () => { const b = cfg.block || {}; return b['Ingreso - Grado'] ? [b['Ingreso - Grado'], b['Ingreso - Sección']].filter(Boolean).join(' · ') : ''; };
+  /** Si la lista está filtrada a un solo ciclo, grado o sección, el alumno nuevo nace con ese valor (para que no desaparezca del filtro). */
+  const filterData = () => {
+    const one = set => (set && set.size === 1 && ![...set][0].startsWith('(')) ? [...set][0] : '';
+    const f = ui.f || {}, out = {};
+    const c = one(f.ciclo), g = one(f.grado), sc = one(f.sec);
+    if (!c && !g && !sc) return out;
+    // se toma de un alumno ya matriculado en ese grado, para que nivel, ciclo, modalidades y año concuerden y la lista desplegable los acepte
+    const tpl = records.find(r => (!c || trim(r.data['Ingreso - Ciclo']) === c) && (!g || trim(r.data['Ingreso - Grado']) === g) && (!sc || trim(r.data['Ingreso - Sección']) === sc) && trim(r.data['Ingreso - Grado']));
+    if (tpl) BLOCK_KEYS.forEach(k => { if (k !== 'Ingreso - Sección' && trim(tpl.data[k])) out[k] = tpl.data[k]; });
+    if (c) out['Ingreso - Ciclo'] = c; if (g) out['Ingreso - Grado'] = g; if (sc) out['Ingreso - Sección'] = sc;
+    return out;
+  };
   const newData = () => Object.assign({}, BASE_DEFAULTS, APP.defaults || {}, cfg.defaults, blockData(), FIXED);
   /** Pone los valores fijos en el registro; devuelve true si cambió algo. */
   const MAIL = 'Est - Correo electrónico';
@@ -167,7 +179,7 @@
   /** Convierte un alumno de la base en una matrícula (con el bloque activo, si lo hay). */
   function promote(b, extra) {
     baseList = baseList.filter(x => x.id !== b.id); baseSave();
-    const d = Object.assign({}, newData(), b.data, blockData(), FIXED, { 'Matrícula - Origen': 'Pacamara', 'Matrícula - Tipo de ingreso': 'Reingreso', 'Matrícula - Documentos físicos': 'Pendiente' }, extra || {});
+    const d = Object.assign({}, newData(), b.data, filterData(), blockData(), FIXED, { 'Matrícula - Origen': 'Pacamara', 'Matrícula - Tipo de ingreso': 'Reingreso', 'Matrícula - Documentos físicos': 'Pendiente' }, extra || {});
     const rec = { id: b.id, updated: now(), data: d };
     records.push(rec); touch(rec); return rec;
   }
@@ -959,7 +971,7 @@
   }
 
   function newRec(extra) {
-    const r = { id: uid(), updated: now(), data: Object.assign(newData(), extra || {}) };
+    const r = { id: uid(), updated: now(), data: Object.assign(newData(), filterData(), blockData(), extra || {}) };
     records.push(r); touch(r);
     openRec(r.id, true);
   }
