@@ -132,6 +132,9 @@ add("Resp - Estado familiar", g, S, "", "Estado Familiar", "", "ESTADO_FAMILIAR"
 add("Resp - Etnia", g, S, "", "Etnia", "", "ETNIA", "", "No Aplica")
 add("Resp - Tiene discapacidad", g, S, "", "¿Tiene alguna discapacidad?", "", "SINO", "", "No")
 add("Resp - Estado persona", g, S, "", "Estado persona", "", "ESTADO_PERSONA", "", "Vive")
+add("Resp - Embarazo", g, S, "", "Embarazo", "", "SINO", "", "No")
+add("Resp - Fecha probable parto", g, S, "", "Fecha probable parto", "", DATE, "Solo si Embarazo = Sí.", "")
+add("Resp - Convivencia familiar", g, S, "", "Convivencia familiar", "", "CONVIVENCIA", "Ver Equivalencias.", "")
 # ---------- Responsable: contacto y dirección
 g = "Responsable · Contacto y dirección"
 add("Resp - Correo electrónico", g, A, "Ambos", "Correo electrónico", "Correo electrónico personal", TXT, "", "")

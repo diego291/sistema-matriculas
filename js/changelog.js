@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162141';
+window.APP_VERSION = '202612162239';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Campos de SIGES al día', items: [
+    'Responsable: se agregan Convivencia familiar, Embarazo y Fecha probable parto, que SIGES muestra en ese paso.',
+    'Alumnos sin NIE/NUI/DUI: ahora se piden Zona, Departamento y Municipio de residencia, porque SIGES no los trae solo y rechaza el paso sin ellos. Con NIE no se piden (SIGES los trae del registro).'] },
   { fecha: '16/12/2026', titulo: 'Autollenado sugiere el botón de Confirmación', items: [
     'En la pantalla de Confirmación de SIGES, el script resalta en verde «Confirmar y matricular nuevo estudiante en la misma sección» cuando el siguiente alumno es del mismo grado y sección; si no, «Confirmar y matricular nuevo estudiante»; y «Confirmar y salir» para el último. Solo lo resalta: nunca lo pulsa.'] },
   { fecha: '16/12/2026', titulo: 'Sin NIE se ve claro', items: [

@@ -125,6 +125,7 @@
     'Est - Partida departamento': d => d['Est - Presenta partida'] === 'Sí',
     'Est - Partida municipio': d => d['Est - Presenta partida'] === 'Sí',
     'Est - Fecha probable parto': d => d['Est - Embarazo'] === 'Sí',
+    'Resp - Fecha probable parto': d => d['Resp - Embarazo'] === 'Sí',
     'Est - Medicamentos': d => d['Est - Toma medicamento permanente'] === 'Sí',
     'Est - Compañía de internet': d => d['Est - Internet residencial'] === 'Sí',
     'Est - Ocupación': d => d['Est - Trabaja'] === 'Sí',
@@ -230,6 +231,8 @@
       if (c.key === 'Est - NIE' && d[SINNIE] === 'Sí') continue;
       if (!trim(d[c.key]) && !(c.key === MAIL && mailOf(d['Est - NIE']))) out.push({ group: c.group, label: c.key, key: c.key });   // el correo se completa solo con NIE@clases.edu.sv
     }
+    // Sin NIE/NUI/DUI SIGES no trae nada del registro: ahí sí pide zona, departamento y municipio de residencia (con NIE los trae él).
+    if (!EST_IDS.some(k => trim(d[k]))) for (const k of ['Est - Zona', 'Est - Departamento residencia', 'Est - Municipio residencia']) if (!trim(d[k]) && !out.some(o => o.key === k)) out.push({ group: BYKEY[k].group, label: k, key: k });
     for (const c of COLS) if (errorOf(c, d[c.key])) out.push({ group: c.group, label: c.key + ' (formato)', key: c.key });
     return out;
   }
