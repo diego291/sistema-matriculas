@@ -449,8 +449,10 @@
       const form = formView(rec$(ui.id));
       view.replaceChildren(wide() && ui.rail !== false ? h('div', { class: 'split' }, railEl(), h('div', { class: 'split-main' }, form)) : form);
     } else view.replaceChildren(listView());
-    paintLockBar();
+    paintLockBar(); fixTopH();
   }
+  function fixTopH() { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--topH', t.offsetHeight + 'px'); }
+  window.addEventListener('resize', () => fixTopH());
 
   // ---------- lista lateral junto a la ficha ----------
   const wide = () => window.matchMedia('(min-width: 1100px)').matches;

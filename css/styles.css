@@ -256,3 +256,9 @@ td.mat{white-space:nowrap}
 .dk.ok{background:#ddf3e4;border-color:#8fcfa5;color:#14602f}
 .dk.bad{background:#fde3e3;border-color:#e6a0a0;color:#9c1b1b}
 .dk.na{background:#e8ebf0;font-size:12px;color:#4a5568}
+
+/* barra de búsqueda y filtros fija al hacer scroll */
+.fbar{position:sticky;top:var(--topH,56px);z-index:25;background:var(--bg);padding:8px 0;margin:0 0 6px;box-shadow:0 6px 8px -8px rgba(16,24,40,.35)}
+.fbar .ms-pop{z-index:40}
+@media (max-width:700px){.fbar input[type=search]{flex:1 1 100%;max-width:none}}
+@media (max-width:700px){.top{position:static}.fbar{top:0!important}}
