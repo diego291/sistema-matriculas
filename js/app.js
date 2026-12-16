@@ -637,6 +637,20 @@
     openModal('Cargar en SIGES / Pacamara · ' + listName(d), body);
   }
 
+  function printDocs(rows) {
+    if (!rows.length) return toast('No hay alumnos en el filtro actual.');
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const sym = v => v === 'Recibido' ? '✔' : v === 'Falta' ? '✗' : v === 'No aplica' ? 'N/A' : '☐';
+    const groups = new Map();
+    rows.forEach(r => { const g = secOf(r.data) || 'Sin grado'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
+    const heads = ['Partida', 'DUI resp.', 'Foto', 'Certificado', 'Conducta', 'NIE'].map(t => `<th class="c">${t}</th>`).join('');
+    const body = [...groups.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(g => `<h2>${esc(g)} <small>(${groups.get(g).length})</small></h2><table><thead><tr><th>#</th><th>Estudiante</th>${heads}</tr></thead><tbody>${groups.get(g).sort((a, b) => byName(a, b)).map((r, i) => `<tr><td>${i + 1}</td><td>${esc(listName(r.data))}</td>${DOCS.map(([k]) => `<td class="c">${sym(r.data[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
+    const w = window.open('', '_blank');
+    if (!w) return toast('El navegador bloqueó la ventana. Permite ventanas emergentes para imprimir.');
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>Checklist de documentos</title><style>body{font:12px Arial;margin:14px}h1{font-size:16px;margin:0 0 4px}h2{font-size:14px;margin:14px 0 4px}small{color:#666;font-weight:normal}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:3px 5px}th{background:#eee;font-size:11px;text-align:left}td.c,th.c{text-align:center;width:62px}@media print{.np{display:none}h2{break-after:avoid}}</style><button class="np" onclick="print()">Imprimir</button><h1>Checklist de documentos · matrícula 2027 · 11674 Complejo Educativo Dr. Humberto Romero Alvergue</h1><p>${rows.length} estudiantes · ${today()} · ✔ recibido · ✗ falta · ☐ sin revisar · N/A no aplica</p>${body}`);
+    w.document.close();
+  }
+
   function printMissing(rows) {
     const list = rows.filter(r => docsMissing(r.data).length || /falta/i.test(r.data[OBS] || ''));
     if (!list.length) return toast('Nadie en el filtro actual tiene documentos marcados como faltantes.');
@@ -784,7 +798,7 @@
       det.open = !!ui.avOpen; det.addEventListener('toggle', () => { ui.avOpen = det.open; });
       return det;
     }
-    const table = h('table', {},
+    const mkTable = () => h('table', {},
       h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'Matriculado en', 'Físico', 'Documentos', 'Observaciones', ''].map(t => h('th', {}, t)))),
       h('tbody', {}, rows.slice(0, ui.limit).map(r => {
         const miss = missingOf(r);
@@ -808,6 +822,32 @@
             h('button', { class: 'btn danger small', onclick: e => { e.stopPropagation(); delRec(r.id); } }, 'Borrar')));
       })));
 
+    // ---------- checklist de documentos: casillas directo en la lista ----------
+    const DSHORT = ['Partida', 'DUI resp.', 'Foto', 'Certificado', 'Conducta', 'NIE'];
+    const DSYM = { 'Recibido': ['✔', 'ok'], 'Falta': ['✗', 'bad'], 'No aplica': ['N/A', 'na'], '': ['·', ''] };
+    const DNEXT = { '': 'Recibido', 'Recibido': 'Falta', 'Falta': 'No aplica', 'No aplica': '' };
+    function docsTable(list) {
+      const sumEl = r => { const m = docsMissing(r.data).length, p = docsPending(r.data); return m ? h('span', { class: 'pill2 bad' }, `Faltan ${m}`) : p ? h('span', { class: 'pill2 warn' }, `${p} sin revisar`) : h('span', { class: 'pill2 ok' }, 'Completo'); };
+      const ths = DOCS.map(([k, t], i) => h('th', { class: 'dkh', title: t }, DSHORT[i], h('small', {}, '')));
+      const paintHead = () => ths.forEach((th, i) => { th.querySelector('small').textContent = `${list.filter(r => r.data[DOCS[i][0]] === 'Recibido').length}/${list.length}`; });
+      const body = list.slice(0, ui.limit).map(r => {
+        const tr = h('tr', { class: 'row dkrow' });
+        const sumTd = h('td', {}, sumEl(r));
+        const cells = DOCS.map(([k, t]) => {
+          const b = h('button', { type: 'button', class: 'dk', title: `${t}: toca para cambiar (vacío → recibido → falta → no aplica)` });
+          const paint = () => { const [sym, cls] = DSYM[r.data[k] || '']; b.textContent = sym; b.className = 'dk ' + cls; b.setAttribute('aria-label', `${t}: ${r.data[k] || 'sin revisar'}`); };
+          b.addEventListener('click', () => { r.data[k] = DNEXT[r.data[k] || '']; touch(r); paint(); sumTd.replaceChildren(sumEl(r)); paintHead(); });
+          paint(); b._paint = paint; return h('td', { class: 'dkc' }, b);
+        });
+        const all = h('button', { type: 'button', class: 'btn ghost small', title: 'Marcar todos como recibidos (menos los que no aplican)', onclick: () => { DOCS.forEach(([k]) => { if (r.data[k] !== 'No aplica') r.data[k] = 'Recibido'; }); touch(r); cells.forEach(td => td.firstChild._paint()); sumTd.replaceChildren(sumEl(r)); paintHead(); } }, 'Todos ✔');
+        tr.append(h('td', {}, h('a', { href: '#', onclick: e => { e.preventDefault(); openRec(r.id); } }, listName(r.data) || '(sin nombre)')), h('td', {}, secOf(r.data) || '—'), ...cells, sumTd, h('td', {}, all));
+        return tr;
+      });
+      const t = h('table', { class: 'dktable' }, h('thead', {}, h('tr', {}, h('th', {}, 'Estudiante'), h('th', {}, 'Sección'), ...ths, h('th', {}, 'Resumen'), h('th', {}, ''))), h('tbody', {}, body));
+      paintHead(); return t;
+    }
+    const table = ui.listMode === 'docs' ? docsTable(rows) : mkTable();
+
     let nVer = 0, nDocs = 0, nFalta = 0, nNuevo = 0, nOk = 0, nObs = 0, nAmb = 0, nNin = 0;
     for (const r of records) {
       const d = r.data, a = inSiges(d), p = inPaca(d);
@@ -824,6 +864,8 @@
       chipsRow,
       h('div', { class: 'toolbar' },
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
+        h('button', { class: 'btn' + (ui.listMode === 'docs' ? '' : ' ghost'), title: 'Casillas de documentos por alumno, directo en la lista', onclick: () => { ui.listMode = ui.listMode === 'docs' ? '' : 'docs'; render(); } }, ui.listMode === 'docs' ? '☰ Volver a la tabla' : '☑ Checklist de documentos'),
+        ui.listMode === 'docs' ? h('button', { class: 'btn ghost', title: 'Imprime este checklist con el estado de cada documento', onclick: () => printDocs(rows) }, '🖨 Imprimir checklist') : null,
         h('button', { class: 'btn ghost', title: 'Imprime quiénes deben documentos, por grado y sección, con teléfono del responsable', onclick: () => printMissing(rows) }, '🖨 Documentos faltantes'),
         h('span', { class: 'sp' }),
         h('button', { class: 'btn ghost', onclick: () => newRec({ [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }) }, '+ Nuevo ingreso'),
