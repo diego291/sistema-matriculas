@@ -55,5 +55,16 @@
     }
     return [];
   }
-  window.CASCADE = { K, ORDER, options, has: k => ORDER.includes(k) };
+  /** Dado un grado (y opcionalmente el ciclo), devuelve nivel, ciclo y modalidades que lo contienen (prefiere «Regular» y niveles sin «Estándar»). */
+  function pathFor(grado, ciclo) {
+    let best = null;
+    for (const n of keys(TREE)) for (const c of keys(TREE[n])) { if (ciclo && c !== ciclo) continue;
+      for (const m of keys(TREE[n][c])) for (const a of keys(TREE[n][c][m])) {
+        if (!TREE[n][c][m][a].includes(grado)) continue;
+        const score = (/Estándar|Focalizado|Acelerada/.test(n) ? 0 : 2) + (a === REG ? 1 : 0);
+        if (!best || score > best.score) best = { score, d: { [K.nivel]: n, [K.ciclo]: c, [K.mod]: m, [K.aten]: a } };
+      } }
+    return best ? best.d : null;
+  }
+  window.CASCADE = { K, ORDER, options, pathFor, has: k => ORDER.includes(k) };
 })();

@@ -1,6 +1,11 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162102';
+window.APP_VERSION = '202612162105';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Una sola ficha para alumnos nuevos', items: [
+    'Se quita el botón «Nuevo ingreso»: «+ Nuevo estudiante» crea al alumno como nuevo ingreso y usa la misma ficha con todos los obligatorios, así ya no aparece «Completo» con la ficha vacía.',
+    'Con «Aún no tiene NIE» marcada ya no se pide el NIE.',
+    'Si un alumno tiene grado pero le falta nivel, ciclo o modalidades (viene de Pacamara), se completan solos para que se vean en las listas desplegables.',
+    'Se corrige un «null» que salía suelto en las secciones.'] },
   { fecha: '16/12/2026', titulo: 'Alumnos nuevos ya no desaparecen del filtro', items: [
     'Si la lista está filtrada a un grado, sección o ciclo, el alumno nuevo nace con esos valores (y el nivel, modalidades y año de ese grado), así que sigue apareciendo en la lista que estás viendo.',
     'Grado y sección pasan a ser obligatorios.'] },

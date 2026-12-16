@@ -94,8 +94,17 @@
     const tpl = records.find(r => (!c || trim(r.data['Ingreso - Ciclo']) === c) && (!g || trim(r.data['Ingreso - Grado']) === g) && (!sc || trim(r.data['Ingreso - Sección']) === sc) && trim(r.data['Ingreso - Grado']));
     if (tpl) BLOCK_KEYS.forEach(k => { if (k !== 'Ingreso - Sección' && trim(tpl.data[k])) out[k] = tpl.data[k]; });
     if (c) out['Ingreso - Ciclo'] = c; if (g) out['Ingreso - Grado'] = g; if (sc) out['Ingreso - Sección'] = sc;
+    fillCascade(out);
     return out;
   };
+  /** Si hay grado pero faltan nivel, ciclo o modalidades (vienen de Pacamara), los completa para que las listas desplegables lo muestren. Devuelve true si cambió algo. */
+  function fillCascade(d) {
+    const g = trim(d['Ingreso - Grado']); if (!g || !window.CASCADE || !CASCADE.pathFor) return false;
+    if (CASCADE.ORDER.slice(0, 4).every(k => trim(d[k]))) return false;
+    const p = CASCADE.pathFor(g, trim(d['Ingreso - Ciclo'])) || CASCADE.pathFor(g); if (!p) return false;
+    let ch = false; for (const k in p) if (!trim(d[k])) { d[k] = p[k]; ch = true; }
+    return ch;
+  }
   const newData = () => Object.assign({}, BASE_DEFAULTS, APP.defaults || {}, cfg.defaults, blockData(), FIXED);
   /** Pone los valores fijos en el registro; devuelve true si cambió algo. */
   const MAIL = 'Est - Correo electrónico';
@@ -211,13 +220,14 @@
   function missingCompute(rec) {
     const d = rec.data, out = [];
     // Nuevo ingreso (registro rápido): solo se pide nombre, apellido y grado; el resto se carga en SIGES y Pacamara.
-    if (d['Matrícula - Tipo de ingreso'] === 'Nuevo ingreso' && d['Matrícula - Origen'] !== 'Pacamara' && !ui.full) {
+    if (false) {   // (ya no hay ficha rápida aparte para nuevo ingreso: se llena todo en la misma ficha)
       ['Est - Primer nombre', 'Est - Primer apellido', 'Est - Correo electrónico', 'Resp - Teléfono 1', 'Resp - Correo electrónico', 'Ingreso - Grado'].forEach(k => { if (!trim(d[k])) out.push({ group: k.startsWith('Est') ? STEPS[0] : k.startsWith('Resp') ? 'Responsable · Contacto y dirección' : 'Datos de ingreso', label: k, key: k }); });
       return out;
     }
     if (!EST_IDS.some(k => trim(d[k])) && d[SINNIE] !== 'Sí') out.push({ group: STEPS[0], label: 'Identificación del estudiante (NIE, NUI, DUI u otra)', key: EST_IDS[0] });
     for (const c of COLS) {
       if (!c.req || !visible(c, d)) continue;
+      if (c.key === 'Est - NIE' && d[SINNIE] === 'Sí') continue;
       if (!trim(d[c.key]) && !(c.key === MAIL && mailOf(d['Est - NIE']))) out.push({ group: c.group, label: c.key, key: c.key });   // el correo se completa solo con NIE@clases.edu.sv
     }
     for (const c of COLS) if (errorOf(c, d[c.key])) out.push({ group: c.group, label: c.key + ' (formato)', key: c.key });
@@ -962,8 +972,7 @@
         ui.listMode === 'docs' ? h('button', { class: 'btn ghost', title: 'Imprime este checklist con el estado de cada documento', onclick: () => printDocs(rows) }, '🖨 Imprimir checklist') : null,
         h('button', { class: 'btn ghost', title: 'Imprime quiénes deben documentos, por grado y sección, con teléfono del responsable', onclick: () => printMissing(rows) }, '🖨 Documentos faltantes'),
         h('span', { class: 'sp' }),
-        h('button', { class: 'btn ghost', onclick: () => newRec({ [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }) }, '+ Nuevo ingreso'),
-        h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
+        h('button', { class: 'btn', title: 'Alumno nuevo: se llena en la misma ficha con todos los obligatorios', onclick: () => newRec() }, '+ Nuevo estudiante')),
       blockBar,
       baseBox,
       rows.length ? (ui.listMode === 'docs' ? h('div', { class: 'table-wrap' }, table, moreBtns(rows.length)) : table)
@@ -971,7 +980,7 @@
   }
 
   function newRec(extra) {
-    const r = { id: uid(), updated: now(), data: Object.assign(newData(), filterData(), blockData(), extra || {}) };
+    const r = { id: uid(), updated: now(), data: Object.assign(newData(), { [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }, filterData(), blockData(), extra || {}) };
     records.push(r); touch(r);
     openRec(r.id, true);
   }
@@ -1029,7 +1038,7 @@
       navEl.replaceChildren(...children);
     }
 
-    const quick = d['Matrícula - Tipo de ingreso'] === 'Nuevo ingreso' && d['Matrícula - Origen'] !== 'Pacamara' && !ui.full;
+    const quick = false;   // una sola ficha para todos
     const matchEl = h('div', { class: 'matchbox' });
     function loadFromBase(b) {
       const keep = {};
@@ -1059,6 +1068,7 @@
       return h('label', { class: 'sinnie', title: 'Para nuevo ingreso sin NIE todavía: deja de pedirse la identificación y el alumno puede quedar completado.' }, i, ' Nuevo ingreso: aún no tiene NIE');
     };
     if (!trim(d[MAIL]) && mailOf(d['Est - NIE'])) d[MAIL] = mailOf(d['Est - NIE']);   // solo en pantalla; se guarda cuando se edita
+    fillCascade(d);   // solo en pantalla; se guarda cuando se edita
     if (ui.snapFor === rec.id) { ui.snap = { id: rec.id, d: Object.assign({}, d) }; ui.snapFor = null; }
     let prevNie = trim(d['Est - NIE']);
     const after = (c) => {
@@ -1297,7 +1307,7 @@
         det.open = A.open[S.k] != null ? A.open[S.k] : keys.some(k => miss0.has(k));
         A.open[S.k] = det.open; det.addEventListener('toggle', () => { A.open[S.k] = det.open; });
         det.append(h('summary', {}, ico, h('b', {}, S.title), who, pill),
-          toolsOf[S.k] ? h('div', { class: 'rapid-tools acc-tools' }, toolsOf[S.k]()) : null, main, h('div', { class: 'acc-more' }, moreBtn), extra);
+          ...[toolsOf[S.k] ? h('div', { class: 'rapid-tools acc-tools' }, toolsOf[S.k]()) : null, main, h('div', { class: 'acc-more' }, moreBtn), extra].filter(Boolean));
         secEls.push({ det, keys, paintSec, S, main, extra });
       }
       function paintState() {
