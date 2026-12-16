@@ -158,7 +158,13 @@
     return '';
   }
 
+  const _mo = new Map();
   function missingOf(rec) {
+    const k = (ui.full ? '1' : '0') + rec.updated, c = _mo.get(rec.id);
+    if (c && c.k === k) return c.v;
+    const v = missingCompute(rec); _mo.set(rec.id, { k, v }); return v;
+  }
+  function missingCompute(rec) {
     const d = rec.data, out = [];
     // Nuevo ingreso (registro rápido): solo se pide nombre, apellido y grado; el resto se carga en SIGES y Pacamara.
     if (d['Matrícula - Tipo de ingreso'] === 'Nuevo ingreso' && d['Matrícula - Origen'] !== 'Pacamara' && !ui.full) {
@@ -178,7 +184,7 @@
   // ---------- almacenamiento / sincronización ----------
   const rec$ = id => records.find(r => r.id === id);
   function touch(rec) {
-    rec.updated = now();
+    rec.updated = now(); _mo.delete(rec.id); paintRailSoon();
     rec.data[EDBY] = cfg.operator || 'Sin nombre';
     saveRecords();
     if (!queue.up.includes(rec.id)) { queue.up.push(rec.id); saveQueue(); }
@@ -429,8 +435,45 @@
   function render() {
     refreshStatus(); paintBadge(); paintOp();
     const view = $('#view');
-    view.replaceChildren(ui.view === 'form' && rec$(ui.id) ? formView(rec$(ui.id)) : listView());
+    if (ui.view === 'form' && rec$(ui.id)) {
+      const form = formView(rec$(ui.id));
+      view.replaceChildren(wide() && ui.rail !== false ? h('div', { class: 'split' }, railEl(), h('div', { class: 'split-main' }, form)) : form);
+    } else view.replaceChildren(listView());
     paintLockBar();
+  }
+
+  // ---------- lista lateral junto a la ficha ----------
+  const wide = () => window.matchMedia('(min-width: 1100px)').matches;
+  const RAIL_MAX = 120;
+  function railRows() {
+    let rows = (ui.visible || []).filter(r => rec$(r.id));
+    if (ui.id && !rows.some(r => r.id === ui.id)) { const c = rec$(ui.id); if (c) rows = [c, ...rows]; }
+    return rows;
+  }
+  function railEl() { const el = h('aside', { id: 'rail', class: 'rail' }); fillRail(el); return el; }
+  function paintRail() { const el = $('#rail'); if (el) fillRail(el); }
+  let railT = null;
+  function paintRailSoon() { if (ui.view !== 'form') return; clearTimeout(railT); railT = setTimeout(paintRail, 400); }
+  function fillRail(el) {
+    const all = railRows(), idx = Math.max(0, all.findIndex(r => r.id === ui.id));
+    const from = Math.max(0, Math.min(idx - 40, all.length - RAIL_MAX)), part = all.slice(from, from + RAIL_MAX);
+    const go = i => { const r = all[i]; if (r) openRec(r.id); };
+    const F = ui.f, bits = [...F.grado, ...F.sec].slice(0, 4).join(' · ') || (blockLabel() || 'Todos los estudiantes');
+    el.replaceChildren(
+      h('div', { class: 'rail-head' }, h('b', {}, bits), h('span', { class: 'note' }, `${idx + 1} de ${all.length}`)),
+      h('div', { class: 'rail-nav' },
+        h('button', { class: 'btn ghost small', type: 'button', disabled: idx <= 0, onclick: () => go(idx - 1) }, '◀ Anterior'),
+        h('button', { class: 'btn ghost small', type: 'button', disabled: idx >= all.length - 1, onclick: () => go(idx + 1) }, 'Siguiente ▶'),
+        h('button', { class: 'btn ghost small', type: 'button', title: 'Ocultar esta lista', onclick: () => { ui.rail = false; render(); } }, '✕')),
+      h('div', { class: 'rail-list' }, from > 0 ? h('div', { class: 'note rail-more' }, `… ${from} antes (usa «Anterior» o filtra)`) : null,
+        ...part.map(r => {
+          const m = missingOf(r).length, dm = docsMissing(r.data).length, pend = !isVerified(r.data);
+          const t = m ? ['bad', `Falta ${m}`] : dm ? ['warn', `Docs ${dm}`] : pend ? ['warn', 'Por verificar'] : ['ok', 'Al día'];
+          return h('button', { type: 'button', class: 'rail-item' + (r.id === ui.id ? ' cur' : ''), onclick: () => { if (r.id !== ui.id) openRec(r.id); } },
+            h('span', {}, listName(r.data) || '(sin nombre)', lockOf(r.id) ? h('span', { class: 'tag bad' }, '✎') : null), h('span', { class: 'pill2 ' + t[0] }, t[1]));
+        }),
+        from + RAIL_MAX < all.length ? h('div', { class: 'note rail-more' }, `… ${all.length - from - RAIL_MAX} más (usa «Siguiente» o filtra)`) : null));
+    const cur = el.querySelector('.rail-item.cur'); if (cur) setTimeout(() => cur.scrollIntoView({ block: 'nearest' }), 0);
   }
 
   /** Re-dibuja sin molestar: en una ficha abierta no toca nada (no pierde lo que se está escribiendo ni el scroll); en la lista conserva scroll y cursor. */
@@ -631,7 +674,6 @@
 
   function listView() {
     const total = records.length;
-    const done = records.filter(r => !missingOf(r).length).length;
     const GORD = ['Lactancia', 'Inicial', 'Parvularia 4', 'Parvularia 5', 'Parvularia 6', 'Primer Grado', 'Segundo Grado', 'Tercer Grado', 'Cuarto Grado', 'Quinto Grado', 'Sexto Grado', 'Séptimo Grado', 'Octavo Grado', 'Noveno Grado', 'Primer Año', 'Segundo Año', 'Tercer Año'];
     const gIdx = x => { const i = GORD.findIndex(g => x.startsWith(g)); return i < 0 ? 99 : i; };
     const cicloOf = d => trim(d['Ingreso - Ciclo']) || '(sin ciclo)';
@@ -658,6 +700,7 @@
       if (ui.status === 'obs' && !trim(r.data[OBS])) return false;
       if (ui.status === 'ok' && missingOf(r).length) return false;
       if (ui.status === 'falta' && !missingOf(r).length) return false;
+      if (ui.status === 'm_falta' && inSiges(r.data) && inPaca(r.data)) return false;
       if (ui.status === 'c_sg' && trim(r.data[CARG.siges])) return false;
       if (ui.status === 'c_pa' && trim(r.data[CARG.pac])) return false;
       if (ui.status === 'dfalta' && !docsMissing(r.data).length) return false;
@@ -676,8 +719,9 @@
       return [fullName(r.data), r.data['Est - NIE'], r.data['Resp - DUI'], fullName(r.data, 'Resp'), r.data[OBS]].join(' ').toLowerCase().includes(q);
     }).sort(byName);
 
-    const search = h('input', { type: 'search', placeholder: 'Buscar por nombre, NIE o DUI del responsable…', value: ui.search });
-    search.addEventListener('input', () => { ui.search = search.value; const pos = search.selectionStart; render(); const s = $('input[type=search]'); s.focus(); s.setSelectionRange(pos, pos); });
+    const search = h('input', { type: 'search', placeholder: 'Buscar nombre, NIE o DUI…', value: ui.search });
+    let searchT = null;
+    search.addEventListener('input', () => { ui.search = search.value; clearTimeout(searchT); searchT = setTimeout(() => { const pos = search.selectionStart; render(); const s = $('input[type=search]'); s.focus(); s.setSelectionRange(pos, pos); }, 220); });
     const multi = (key, title, opts) => {
       const sel = F[key];
       const det = h('details', { class: 'ms' + (sel.size ? ' on' : '') });
@@ -692,20 +736,31 @@
         return l;
       });
       box.addEventListener('input', () => { const t = norm(box.value); items.forEach(l => { l.hidden = !!t && !l.dataset.t.includes(t); }); });
-      const all = h('button', { type: 'button', class: 'ms-all', onclick: e => { e.preventDefault(); items.forEach((l, i) => { if (!l.hidden) sel.add(opts[i][0]); }); redo(); } }, 'Marcar visibles');
-      const none = h('button', { type: 'button', class: 'ms-all', onclick: e => { e.preventDefault(); sel.clear(); redo(); } }, 'Quitar todo');
-      const label = sel.size ? `${title}: ${sel.size === 1 ? [...sel][0] : sel.size + ' elegidos'}` : `${title}: todos`;
+      const all = h('button', { type: 'button', class: 'ms-all', onclick: e => { e.preventDefault(); items.forEach((l, i) => { if (!l.hidden) sel.add(opts[i][0]); }); redo(); } }, 'Marcar todos');
+      const none = h('button', { type: 'button', class: 'ms-all', onclick: e => { e.preventDefault(); sel.clear(); redo(); } }, 'Quitar');
+      const label = `${title}${sel.size ? ' · ' + (sel.size === 1 ? [...sel][0] : sel.size + ' elegidos') : ''} ▾`;
       det.append(h('summary', {}, label, sel.size ? h('span', { class: 'ms-n' }, String(sel.size)) : null),
         h('div', { class: 'ms-pop' }, opts.length > 6 ? box : null, h('div', { class: 'ms-bar' }, all, none), ...items));
       return det;
     };
     const cicSel = multi('ciclo', 'Ciclo', ciclos), graSel = multi('grado', 'Grado', grados), secSel = multi('sec', 'Sección', secs);
-    const anyF = F.ciclo.size || F.grado.size || F.sec.size;
-    const chipsRow = anyF ? h('div', { class: 'fchips' }, ['ciclo', 'grado', 'sec'].flatMap(k => [...F[k]].map(v =>
-      h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { F[k].delete(v); render(); } }, v, ' ✕')))) : null;
-    const clr = anyF ? h('button', { class: 'btn ghost', onclick: () => { F.ciclo.clear(); F.grado.clear(); F.sec.clear(); render(); } }, 'Quitar filtros') : null;
-    const stSel = h('select', {}, [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Datos completos']].map(([v, t]) => h('option', { value: v }, t)));
-    stSel.value = ui.status; stSel.addEventListener('change', () => { ui.status = stSel.value; render(); });
+    const STATES = [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['m_falta', 'Falta en SIGES o en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Datos completos']];
+    const stName = v => (STATES.find(x => x[0] === v) || [])[1] || '';
+    const estSel = (() => {
+      const det = h('details', { class: 'ms' + (ui.status ? ' on' : '') }); det.open = ui.openMs === 'estado';
+      det.addEventListener('toggle', () => { if (det.open) ui.openMs = 'estado'; else if (ui.openMs === 'estado') ui.openMs = ''; });
+      det.append(h('summary', {}, 'Estado' + (ui.status ? ' · ' + stName(ui.status) : '') + ' ▾'),
+        h('div', { class: 'ms-pop' }, ...STATES.map(([v, t]) => { const rd = h('input', { type: 'radio', name: 'est' }); rd.checked = ui.status === v; rd.addEventListener('change', () => { ui.status = v; ui.openMs = ''; render(); }); return h('label', { class: 'ms-opt' + (ui.status === v ? ' sel' : '') }, rd, h('span', {}, t)); })));
+      return det;
+    })();
+    const anyF = F.ciclo.size || F.grado.size || F.sec.size || ui.status;
+    const chipsRow = anyF ? h('div', { class: 'fchips' }, [...['ciclo', 'grado', 'sec'].flatMap(k => [...F[k]].map(v =>
+      h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { F[k].delete(v); render(); } }, (k === 'sec' ? 'Sección ' : '') + v, ' ✕'))),
+      ui.status ? h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { ui.status = ''; render(); } }, stName(ui.status), ' ✕') : null]) : null;
+    const clr = anyF ? h('button', { class: 'linkbtn', onclick: () => { F.ciclo.clear(); F.grado.clear(); F.sec.clear(); ui.status = ''; render(); } }, 'Quitar filtros') : null;
+    // paginación: solo se dibujan las primeras filas (la lista completa sigue en el filtro, impresión y exportación)
+    const limKey = JSON.stringify([[...F.ciclo], [...F.grado], [...F.sec], ui.status, ui.search]);
+    if (ui.limKey !== limKey) { ui.limKey = limKey; ui.limit = 100; }
 
     ui.visible = rows;
     const baseHits = trim(ui.search).length >= 3 ? baseFind(ui.search) : [];
@@ -731,7 +786,7 @@
     }
     const table = h('table', {},
       h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'Matriculado en', 'Físico', 'Documentos', 'Observaciones', ''].map(t => h('th', {}, t)))),
-      h('tbody', {}, rows.map(r => {
+      h('tbody', {}, rows.slice(0, ui.limit).map(r => {
         const miss = missingOf(r);
         return h('tr', { class: 'row', onclick: () => openRec(r.id) },
           h('td', {}, listName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
@@ -753,28 +808,29 @@
             h('button', { class: 'btn danger small', onclick: e => { e.stopPropagation(); delRec(r.id); } }, 'Borrar')));
       })));
 
+    let nVer = 0, nDocs = 0, nFalta = 0, nNuevo = 0, nOk = 0, nObs = 0, nAmb = 0, nNin = 0;
+    for (const r of records) {
+      const d = r.data, a = inSiges(d), p = inPaca(d);
+      if (!isVerified(d)) nVer++; if (docsMissing(d).length) nDocs++; if (!(a && p)) nFalta++; if (d[V.tipo] === 'Nuevo ingreso') nNuevo++;
+      if (!missingOf(r).length) nOk++; if (trim(d[OBS])) nObs++; if (a && p) nAmb++; if (!a && !p) nNin++;
+    }
+    const kpi = (n, t, st, cls) => h('button', { type: 'button', class: 'kpi' + (cls ? ' ' + cls : '') + (st && ui.status === st ? ' on' : ''), title: st ? 'Filtrar la lista' : 'Quitar el filtro de estado', onclick: () => { ui.status = ui.status === st ? '' : st; render(); } }, h('b', {}, String(n)), h('span', {}, t));
+    const more = h('details', { class: 'avance' }, h('summary', {}, 'Más indicadores'),
+      h('div', { class: 'stats' }, [[nOk, 'Datos completos'], [total - nOk, 'Con datos faltantes'], [nObs, 'Con observaciones'], [total - nVer, 'Verificados en físico'], [nAmb, 'En SIGES y Pacamara'], [nNin, 'En ninguno']].map(([n, t]) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('span', {}, t)))));
     return h('div', {},
-      h('div', { class: 'stats' },
-        h('div', { class: 'stat' }, h('b', {}, String(total)), h('span', {}, 'Estudiantes')),
-        h('div', { class: 'stat' }, h('b', {}, String(done)), h('span', {}, 'Completos')),
-        h('div', { class: 'stat' }, h('b', {}, String(total - done)), h('span', {}, 'Con faltantes')),
-        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => trim(r.data[OBS])).length)), h('span', {}, 'Con observaciones')),
-        h('div', { class: 'stat' }, h('b', {}, `${records.filter(r => isVerified(r.data)).length}`), h('span', {}, 'Verificados en físico')),
-        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => !isVerified(r.data)).length)), h('span', {}, 'Por verificar')),
-        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => r.data[V.tipo] === 'Nuevo ingreso').length)), h('span', {}, 'Nuevos ingresos')),
-        h('div', { class: 'stat ok' }, h('b', {}, String(records.filter(r => inSiges(r.data) && inPaca(r.data)).length)), h('span', {}, 'En SIGES y Pacamara')),
-        h('div', { class: 'stat' }, h('b', {}, String(records.filter(r => inSiges(r.data) !== inPaca(r.data)).length)), h('span', {}, 'En uno solo')),
-        h('div', { class: 'stat warn' }, h('b', {}, String(records.filter(r => !inSiges(r.data) && !inPaca(r.data)).length)), h('span', {}, 'En ninguno'))),
-      avance(),
-      h('div', { class: 'toolbar' }, search, cicSel, graSel, secSel, stSel, clr,
+      h('div', { class: 'kpis' }, kpi(total, 'Estudiantes', ''), kpi(nVer, 'Por verificar en físico', 'vpend', 'ok'), kpi(nDocs, 'Con documentos faltantes', 'dfalta', 'warn'), kpi(nFalta, 'Falta en SIGES o Pacamara', 'm_falta', 'warn'), kpi(nNuevo, 'Nuevos ingresos', 'nuevo')),
+      more, avance(),
+      h('div', { class: 'fbar' }, search, cicSel, graSel, secSel, estSel, clr, h('span', { class: 'fcount' }, `${rows.length} de ${total} estudiantes`)),
+      chipsRow,
+      h('div', { class: 'toolbar' },
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
         h('button', { class: 'btn ghost', title: 'Imprime quiénes deben documentos, por grado y sección, con teléfono del responsable', onclick: () => printMissing(rows) }, '🖨 Documentos faltantes'),
+        h('span', { class: 'sp' }),
         h('button', { class: 'btn ghost', onclick: () => newRec({ [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }) }, '+ Nuevo ingreso'),
         h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
-      blockBar, chipsRow,
-      h('div', { class: 'note', style: 'margin:-4px 0 8px' }, `${rows.length} de ${total} estudiantes en el filtro, en orden alfabético por apellido.`),
+      blockBar,
       baseBox,
-      rows.length ? h('div', { class: 'table-wrap' }, table)
+      rows.length ? h('div', { class: 'table-wrap' }, table, rows.length > ui.limit ? h('div', { class: 'more' }, h('button', { class: 'btn', onclick: () => { ui.limit += 100; const y = window.scrollY; render(); window.scrollTo(0, y); } }, `Mostrar 100 más (quedan ${rows.length - ui.limit})`), ' ', h('button', { class: 'btn ghost', onclick: () => { ui.limit = rows.length; const y = window.scrollY; render(); window.scrollTo(0, y); } }, 'Mostrar todos')) : null)
         : h('div', { class: 'table-wrap empty' }, total ? 'Sin resultados en la lista de matrícula.' : 'Aún no hay estudiantes. Pulsa «Nuevo estudiante» o importa un CSV.'));
   }
 
@@ -997,6 +1053,7 @@
         h('div', {}, nameEl, h('div', { class: 'who' }, [secOf(d), d['Est - NIE'] && 'NIE ' + d['Est - NIE']].filter(Boolean).join(' · ') || 'Nuevo registro')),
         h('div', { class: 'tools' }, savedEl,
           h('button', { class: 'btn ghost', title: 'Datos en el orden de SIGES y Pacamara, con botón copiar', onclick: () => openLoader(rec) }, '📋 Cargar en SIGES / Pacamara'),
+          wide() && ui.rail === false ? h('button', { class: 'btn ghost', title: 'Mostrar la lista de alumnos a un lado', onclick: () => { ui.rail = true; render(); } }, '☰ Mostrar lista') : null,
           h('button', { class: 'btn ghost', onclick: backToList }, '← Lista'),
           h('button', { class: 'btn', onclick: () => { backToList(); newRec(); } }, 'Guardar y nuevo'))),
       h('div', { id: 'lockBar', class: 'warn', hidden: true }),

@@ -1,6 +1,11 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161528';
+window.APP_VERSION = '202612161630';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Lista junto a la ficha, filtros nuevos y más velocidad', items: [
+    'Al abrir un alumno, a la izquierda queda la lista del filtro: cambias de alumno con un clic o con «Anterior / Siguiente».',
+    'Filtros nuevos: botones Ciclo, Grado, Sección y Estado con casillas; los elegidos aparecen como etiquetas y se quitan con un clic.',
+    'Indicadores compactos arriba (por verificar, documentos faltantes, falta en SIGES o Pacamara, nuevos ingresos); tocar uno filtra la lista.',
+    'Más rápido: la lista dibuja 100 alumnos a la vez («Mostrar 100 más») y la búsqueda espera a que termines de escribir.'] },
   { fecha: '16/12/2026', titulo: 'Sincronización rápida, documentos, avisos y ayuda de carga', items: [
     'Sincronización más rápida y automática: solo baja lo que cambió y se actualiza sola cada minuto (requiere pegar el nuevo Code.gs).',
     'Si otra persona tiene abierto al mismo alumno, aparece un aviso y una marca ✎ en la lista.',
