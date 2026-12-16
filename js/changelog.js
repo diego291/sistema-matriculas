@@ -1,6 +1,10 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161630';
+window.APP_VERSION = '202612161707';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Copiar direcciones sin volver a escribirlas', items: [
+    'En «Estudiante · Dirección»: «Copiar dirección del responsable» y «Copiar de otro alumno» (hermano o vecino; salen primero los del mismo responsable o apellido).',
+    'En «Responsable · Contacto y dirección»: «Copiar dirección del estudiante» y «Copiar de otro alumno».',
+    'Al copiar de otro alumno puedes pasar la dirección también al responsable con una casilla.'] },
   { fecha: '16/12/2026', titulo: 'Lista junto a la ficha, filtros nuevos y más velocidad', items: [
     'Al abrir un alumno, a la izquierda queda la lista del filtro: cambias de alumno con un clic o con «Anterior / Siguiente».',
     'Filtros nuevos: botones Ciclo, Grado, Sección y Estado con casillas; los elegidos aparecen como etiquetas y se quitan con un clic.',

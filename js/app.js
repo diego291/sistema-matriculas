@@ -948,7 +948,8 @@
       });
       const tools = [];
       if (group === 'Responsable · Identificación') tools.push(h('button', { class: 'btn ghost', onclick: pickResp }, 'Usar un responsable ya registrado'));
-      if (group === 'Responsable · Contacto y dirección') tools.push(h('button', { class: 'btn ghost', onclick: copyAddress }, 'Copiar dirección del estudiante'));
+      if (group === 'Responsable · Contacto y dirección') tools.push(h('button', { class: 'btn ghost', onclick: () => copyAddress('Est', 'Resp') }, 'Copiar dirección del estudiante'), h('button', { class: 'btn ghost', onclick: () => pickAddress('Resp') }, 'Copiar de otro alumno'));
+      if (group === 'Estudiante · Dirección') tools.push(h('button', { class: 'btn ghost', onclick: () => copyAddress('Resp', 'Est') }, 'Copiar dirección del responsable'), h('button', { class: 'btn ghost', onclick: () => pickAddress('Est') }, 'Copiar de otro alumno (hermano o vecino)'));
       if (group === 'Estudiante · Identificación') tools.push(h('span', { class: 'note' }, 'SIGES exige al menos una identificación del estudiante.'));
       const lead = { 'Datos de ingreso': 'Estos campos se pueden fijar para todos en Configuración.' }[group] || '';
       panel.replaceChildren(...[
@@ -991,10 +992,39 @@
       filt.addEventListener('input', paint); paint();
       openModal('Elegir responsable', h('div', {}, filt, list));
     }
-    function copyAddress() {
-      const pairs = [['Zona', 'Zona'], ['Departamento residencia', 'Departamento'], ['Municipio residencia', 'Municipio'], ['Distrito', 'Distrito'], ['Cantón', 'Cantón'], ['Caserío', 'Caserío'], ['Tipo calle', 'Tipo calle'], ['Dirección', 'Dirección']];
-      pairs.forEach(([a, b]) => { const v = d['Est - ' + a]; if (v) d['Resp - ' + b] = v; });
-      touch(rec); render(); toast('Dirección copiada.');
+    const ADDR = [['Zona', 'Zona'], ['Departamento residencia', 'Departamento'], ['Municipio residencia', 'Municipio'], ['Distrito', 'Distrito'], ['Cantón', 'Cantón'], ['Caserío', 'Caserío'], ['Tipo calle', 'Tipo calle'], ['Dirección', 'Dirección']];
+    const addrKey = (pre, i) => pre === 'Est' ? 'Est - ' + ADDR[i][0] : 'Resp - ' + ADDR[i][1];
+    /** Copia la dirección de `srcData` (prefijo `from`) a esta ficha (prefijo `to`). Solo pasa lo que tenga dato. */
+    function putAddress(srcData, from, to) {
+      let n = 0; ADDR.forEach((_, i) => { const v = srcData[addrKey(from, i)]; if (trim(v)) { d[addrKey(to, i)] = v; n++; } });
+      return n;
+    }
+    function copyAddress(from, to) {
+      if (!ADDR.some((_, i) => trim(d[addrKey(from, i)]))) return toast(`${from === 'Est' ? 'El estudiante' : 'El responsable'} no tiene dirección escrita todavía.`);
+      if (ADDR.some((_, i) => trim(d[addrKey(to, i)]) && trim(d[addrKey(to, i)]) !== trim(d[addrKey(from, i)])) && !confirm(`${to === 'Est' ? 'El estudiante' : 'El responsable'} ya tiene dirección. ¿Reemplazarla con la ${from === 'Est' ? 'del estudiante' : 'del responsable'}?`)) return;
+      putAddress(d, from, to); touch(rec); render(); toast('Dirección copiada.');
+    }
+    /** Copia la dirección de otro alumno (hermano, vecino) para no volver a escribirla. */
+    function pickAddress(to) {
+      const respKey = trim(d['Resp - DUI']) || (trim(d['Resp - Primer nombre']) ? fullName(d, 'Resp') : '');
+      const ap = norm(trim(d['Est - Primer apellido']));
+      const txt = r => [r.data['Est - Cantón'], r.data['Est - Caserío'], r.data['Est - Dirección']].map(trim).filter(Boolean).join(', ');
+      const cand = records.filter(r => r.id !== rec.id && (trim(r.data['Est - Dirección']) || trim(r.data['Est - Cantón']) || trim(r.data['Est - Caserío'])))
+        .map(r => ({ r, sib: (respKey && (trim(r.data['Resp - DUI']) === respKey || fullName(r.data, 'Resp') === respKey)) ? 2 : (ap && norm(trim(r.data['Est - Primer apellido'])) === ap ? 1 : 0), t: txt(r) }));
+      const both = h('input', { type: 'checkbox' }); both.checked = to === 'Est' && !!trim(d['Resp - Primer nombre']);
+      const list = h('div', { class: 'list-pick' });
+      const filt = h('input', { type: 'search', placeholder: 'Buscar por nombre o por lugar (cantón, caserío, calle)…' });
+      const paint = () => {
+        const q = norm(filt.value);
+        const items = cand.filter(c => !q || norm(listName(c.r.data) + ' ' + c.t).includes(q)).sort((x, y) => y.sib - x.sib || byName(x.r, y.r)).slice(0, 40);
+        list.replaceChildren(...(items.length ? items.map(c => h('button', { onclick: () => {
+          putAddress(c.r.data, 'Est', to); if (to === 'Est' && both.checked) putAddress(c.r.data, 'Est', 'Resp');
+          touch(rec); closeModal(); render(); toast(`Dirección copiada de ${listName(c.r.data)}.`);
+        } }, listName(c.r.data), c.sib ? h('span', { class: 'tag ok' }, c.sib === 2 ? 'mismo responsable' : 'mismo apellido') : null, ' ', h('small', {}, c.t))) : [h('div', { class: 'empty' }, 'No hay alumnos con dirección escrita que coincidan.')]));
+      };
+      filt.addEventListener('input', paint); paint();
+      openModal('Copiar la dirección de otro alumno', h('div', {}, filt,
+        to === 'Est' ? h('label', { class: 'note', style: 'display:flex;gap:8px;align-items:center;margin:8px 0' }, both, 'Copiarla también al responsable') : null, list));
     }
     function backToList() { releaseLock(); ui.view = 'list'; ui.id = null; render(); }
 
