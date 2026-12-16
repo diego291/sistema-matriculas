@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162115';
+window.APP_VERSION = '202612162141';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Autollenado sugiere el botón de Confirmación', items: [
+    'En la pantalla de Confirmación de SIGES, el script resalta en verde «Confirmar y matricular nuevo estudiante en la misma sección» cuando el siguiente alumno es del mismo grado y sección; si no, «Confirmar y matricular nuevo estudiante»; y «Confirmar y salir» para el último. Solo lo resalta: nunca lo pulsa.'] },
   { fecha: '16/12/2026', titulo: 'Sin NIE se ve claro', items: [
     'Con «Aún no tiene NIE» marcada, el campo NIE queda en gris con «No aplica: aún no tiene NIE» y sin el asterisco de obligatorio.'] },
   { fecha: '16/12/2026', titulo: 'Nuevo estudiante pregunta por el grado y sección', items: [

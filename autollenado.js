@@ -84,6 +84,27 @@
     return { ok, mal, ids };
   }
 
+  // ---------- botón sugerido en la pantalla de Confirmación ----------
+  const BTN_SALIR = 'Confirmar y salir', BTN_NUEVO = 'Confirmar y matricular nuevo estudiante', BTN_MISMA = 'Confirmar y matricular nuevo estudiante en la misma sección';
+  function sugerido() {
+    const D = state.data; if (!D) return null;
+    const a = D.alumnos[state.i], b = D.alumnos[state.i + 1];
+    if (!b) return BTN_SALIR;
+    return a.grupo && a.grupo === b.grupo ? BTN_MISMA : BTN_NUEVO;
+  }
+  function marcarBoton() {
+    const want = sugerido(); if (!want || !root.isConnected) return;
+    const w = norm(want);
+    document.querySelectorAll('button, a, input[type=submit]').forEach(el => {
+      const t = norm(el.value || el.textContent);
+      if (![norm(BTN_SALIR), norm(BTN_NUEVO), norm(BTN_MISMA)].includes(t)) return;
+      const si = t === w;
+      el.style.outline = si ? '4px solid #14a44d' : ''; el.style.outlineOffset = si ? '2px' : ''; el.style.opacity = si ? '' : '.55';
+      el.title = si ? 'Sugerido por el autollenado' : '';
+    });
+  }
+  setInterval(marcarBoton, 800);
+
   // ---------- panel ----------
   const root = document.createElement('div');
   root.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;width:380px;max-height:80vh;overflow:auto;background:#fff;color:#1b2330;border:2px solid #1f4fa3;border-radius:12px;font:13px Arial,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3);padding:10px';
@@ -107,7 +128,9 @@
     const ck = document.createElement('label'); ck.style.cssText = 'display:block;margin-top:6px';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !state.saltarIds; cb.onchange = () => { state.saltarIds = !cb.checked; };
     ck.append(cb, ' Rellenar también NIE y DUI (si no, te los muestro para que los escribas tú)');
-    root.append(sel, ck,
+    const sug = document.createElement('div'); sug.style.cssText = 'margin-top:6px;padding:5px 6px;background:#e6f5ec;border-radius:6px;font-size:12px';
+    sug.append('Al llegar a Confirmación usa: ', Object.assign(document.createElement('b'), { textContent: '«' + sugerido() + '»' }), al.grupo ? '' : ' (este alumno no tiene grado/sección en el sistema)');
+    root.append(sel, ck, sug,
       btn('◀', () => { if (state.i > 0) { state.i--; out.replaceChildren(); pintar(); } }),
       btn('Rellenar este alumno (no guarda)', () => correr(al), true),
       btn('▶', () => { if (state.i < D.alumnos.length - 1) { state.i++; out.replaceChildren(); pintar(); } }), out);

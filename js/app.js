@@ -702,6 +702,7 @@
         const dd = Object.assign({}, r.data); if (!trim(dd[MAIL]) && mailOf(dd['Est - NIE'])) dd[MAIL] = mailOf(dd['Est - NIE']);
         return {
           id: r.id, nombre: listName(r.data) || '(sin nombre)', completo: !missingOf(r).length,
+          grupo: (dd['Ingreso - Grado'] && dd['Ingreso - Sección']) ? [dd['Ingreso - Año lectivo'], dd['Ingreso - Grado'], dd['Ingreso - Sección']].join('|') : '',
           items: COLS.filter(c => c.system !== 'Interno' && (c.system === 'Ambos' || c.system === (sys === 'siges' ? 'SIGES' : 'Pacamara')) && trim(sys === 'siges' ? c.siges : c.pac) && trim(dd[c.key]))
             .map(c => ({ key: c.key, scope: c.key.split(' - ')[0], name: String(sys === 'siges' ? c.siges : c.pac).replace(/\*$/, '').trim(), value: forSystem(c, dd[c.key], sys), kind: c.kind }))
         };
