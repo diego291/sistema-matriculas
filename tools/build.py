@@ -176,6 +176,14 @@ add("Matrícula - Documentos físicos", g, "Interno", "", "", "", "DOCS_FISICOS"
 add("Matrícula - Fecha verificación", g, "Interno", "", "", "", DATE, "", "")
 add("Matrícula - Verificado por", g, "Interno", "", "", "", TXT, "", "")
 add("Matrícula - Última edición por", g, "Interno", "", "", "", TXT, "Se llena solo: quién hizo el último cambio desde la web.", "")
+add("Matrícula - Doc Partida", g, "Interno", "", "", "", "DOC", "Documento: Partida de nacimiento.", "")
+add("Matrícula - Doc DUI responsable", g, "Interno", "", "", "", "DOC", "Documento: DUI del responsable.", "")
+add("Matrícula - Doc Foto", g, "Interno", "", "", "", "DOC", "Documento: Foto.", "")
+add("Matrícula - Doc Certificado", g, "Interno", "", "", "", "DOC", "Documento: Certificado de promoción.", "")
+add("Matrícula - Doc Conducta", g, "Interno", "", "", "", "DOC", "Documento: Constancia de conducta.", "")
+add("Matrícula - Doc NIE", g, "Interno", "", "", "", "DOC", "Documento: NIE (copia).", "")
+add("Matrícula - Cargado SIGES", g, "Interno", "", "", "", TXT, "Fecha y quién lo cargó en SIGES (se llena con el botón).", "")
+add("Matrícula - Cargado Pacamara", g, "Interno", "", "", "", TXT, "Fecha y quién lo cargó en Pacamara (se llena con el botón).", "")
 
 # =================== Libro
 wb = Workbook()

@@ -1,6 +1,12 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612161511';
+window.APP_VERSION = '202612161528';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Sincronización rápida, documentos, avisos y ayuda de carga', items: [
+    'Sincronización más rápida y automática: solo baja lo que cambió y se actualiza sola cada minuto (requiere pegar el nuevo Code.gs).',
+    'Si otra persona tiene abierto al mismo alumno, aparece un aviso y una marca ✎ en la lista.',
+    'Documentos con casillas (Recibido / Falta / No aplica), columna «Documentos», filtros y botón «Documentos faltantes» para imprimir por grado y sección.',
+    'Botón «Cargar»: muestra los datos en el orden de SIGES o Pacamara con botón «Copiar» y la marca «Ya lo cargué».',
+    'Respaldo diario de la hoja en tu Drive (carpeta «Respaldos matrícula»), una vez instalado desde Code.gs.'] },
   { fecha: '16/12/2026', titulo: 'Aviso de nueva versión y Novedades', items: [
     'Cuando hay una versión nueva del sistema aparece un aviso arriba con el botón «Recargar ahora».',
     'Nuevo botón «Novedades» con lo que se ha ido agregando.',

@@ -38,7 +38,8 @@ function handle_(body) {
   const sheet = getSheet_();
   switch (body.action) {
     case 'init':        return init_(sheet, body.columns || []);
-    case 'list':        return list_(sheet);
+    case 'list':        return list_(sheet, body.since || '');
+    case 'backup':      backupDiario(); return { ok: true, mensaje: 'Respaldo creado' };
     case 'upsertMany':  return upsertMany_(sheet, body.records || []);
     case 'deleteMany':  return deleteMany_(sheet, body.ids || []);
     default: return { ok: false, error: 'Acción desconocida' };
@@ -71,14 +72,18 @@ function init_(sheet, columns) {
   return { ok: true, columnas: h.length };
 }
 
-function list_(sheet) {
+// Sin `since`: devuelve todo. Con `since` (ISO): solo lo cambiado después, más la lista de todos los ids
+// (así la web detecta lo que otros borraron sin bajar todo otra vez).
+function list_(sheet, since) {
   const h = headers_(sheet);
   const last = sheet.getLastRow();
-  if (!h.length || last < 2) return { ok: true, records: [] };
+  if (!h.length || last < 2) return { ok: true, records: [], ids: [], incremental: true };
   const rows = sheet.getRange(2, 1, last - 1, h.length).getValues();
-  const records = [];
+  const records = [], ids = [];
   rows.forEach(function (r) {
     if (!r[0]) return;
+    ids.push(String(r[0]));
+    if (since && String(r[1]) <= since) return;
     const data = {};
     for (let i = 2; i < h.length; i++) {
       const v = r[i];
@@ -86,7 +91,7 @@ function list_(sheet) {
     }
     records.push({ id: String(r[0]), updated: String(r[1]), data: data });
   });
-  return { ok: true, records: records };
+  return { ok: true, records: records, ids: ids, incremental: true };
 }
 
 function upsertMany_(sheet, records) {
@@ -141,4 +146,27 @@ function deleteMany_(sheet, ids) {
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+
+// ---------- Respaldo diario ----------
+// 1) Ejecuta UNA vez la función instalarRespaldo (menú Ejecutar) y acepta los permisos de Drive.
+// 2) Desde entonces se guarda una copia cada noche en la carpeta «Respaldos matrícula» de tu Drive (se conservan 14).
+function backupDiario() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const nombre = 'Respaldo matrícula ' + Utilities.formatDate(new Date(), 'America/El_Salvador', 'yyyy-MM-dd HH-mm');
+  const it = DriveApp.getFoldersByName('Respaldos matrícula');
+  const carpeta = it.hasNext() ? it.next() : DriveApp.createFolder('Respaldos matrícula');
+  DriveApp.getFileById(ss.getId()).makeCopy(nombre, carpeta);
+  const archivos = [];
+  const fs = carpeta.getFiles();
+  while (fs.hasNext()) archivos.push(fs.next());
+  archivos.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+  archivos.slice(14).forEach(function (f) { f.setTrashed(true); });
+}
+
+function instalarRespaldo() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'backupDiario') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('backupDiario').timeBased().everyDays(1).atHour(2).inTimezone('America/El_Salvador').create();
+  backupDiario();
 }

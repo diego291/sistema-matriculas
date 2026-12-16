@@ -39,6 +39,7 @@ CAT = {
                     "Educación Superior No universitaria", "Doctorado", "Otros estudios"],
     "SITUACION_LABORAL": ["Empleado", "Desempleado", "Empleo Informal", "Ama de Casa", "Empresario",
                           "Profesional autónomo"],
+    "DOC": ["Recibido", "Falta", "No aplica"],
     "TIPO_INGRESO": ["Continuidad", "Nuevo ingreso", "Traslado", "Reingreso"],
     "ORIGEN": ["Pacamara", "SIGES", "Nuevo ingreso"],
     "ESTADO_SIGES": ["Matrícula abierta en SIGES", "No aparece en SIGES", "Por revisar"],

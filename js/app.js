@@ -12,6 +12,9 @@
   const V = { tipo: 'Matrícula - Tipo de ingreso', origen: 'Matrícula - Origen', siges: 'Matrícula - Estado SIGES', docs: 'Matrícula - Documentos físicos', fecha: 'Matrícula - Fecha verificación', por: 'Matrícula - Verificado por' };
   const DOCS_OK = 'Verificado completo', DOCS_FALTA = 'Verificado con faltantes';
   const isVerified = d => d[V.docs] === DOCS_OK || d[V.docs] === DOCS_FALTA;
+  const DOCS = [['Matrícula - Doc Partida', 'Partida de nacimiento'], ['Matrícula - Doc DUI responsable', 'DUI del responsable'], ['Matrícula - Doc Foto', 'Foto'], ['Matrícula - Doc Certificado', 'Certificado de promoción'], ['Matrícula - Doc Conducta', 'Constancia de conducta'], ['Matrícula - Doc NIE', 'NIE (copia)']];
+  const docsMissing = d => DOCS.filter(([k]) => d[k] === 'Falta').map(x => x[1]);
+  const docsPending = d => DOCS.filter(([k]) => !d[k]).length;
   const DOC_CHIPS = ['Falta partida de nacimiento', 'Falta DUI del responsable', 'Falta foto', 'Falta certificado de promoción', 'Falta NIE', 'Falta constancia de conducta'];
   const LS = { rec: 'matricula.records.v1', cfg: 'matricula.config.v1', q: 'matricula.queue.v1' };
 
@@ -108,8 +111,9 @@
   };
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const byName = (a, b) => norm(listName(a.data)).localeCompare(norm(listName(b.data)), 'es');
-  const inSiges = d => d[V.siges] === 'Matrícula abierta en SIGES';
-  const inPaca = d => !!trim(d['Ingreso - Sección actual (referencia)']);
+  const CARG = { siges: 'Matrícula - Cargado SIGES', pac: 'Matrícula - Cargado Pacamara' };
+  const inSiges = d => d[V.siges] === 'Matrícula abierta en SIGES' || !!trim(d[CARG.siges]);
+  const inPaca = d => !!trim(d['Ingreso - Sección actual (referencia)']) || !!trim(d[CARG.pac]);
   // ---------- base de consulta (alumnos de Pacamara que aún no se matriculan) ----------
   const ORIGEN_BASE = 'Base Pacamara';
   let baseList = [];
@@ -216,6 +220,7 @@
         const ids = queue.up.slice(0, 40);
         const recs = ids.map(rec$).filter(Boolean).map(r => ({ id: r.id, updated: r.updated, data: r.data }));
         if (recs.length) await api('upsertMany', { records: recs });
+        ids.map(rec$).filter(Boolean).forEach(r => { r.s = 1; });
         queue.up = queue.up.filter(i => !ids.includes(i)); saveQueue();
       }
       refreshStatus();
@@ -226,38 +231,106 @@
   }
   const flushSoon = debounce(flush, 1500);
 
-  async function pull(showToast) {
+  // ---------- avisos de edición cruzada (bloqueos suaves) ----------
+  let locks = {};            // recId -> { by, at }
+  let lockTimer = null, lockId = null;
+  const LOCK_MS = 150000;
+  const lockOf = id => { const l = locks[id]; return l && l.by !== cfg.operator && Date.now() - l.at < LOCK_MS ? l : null; };
+  function lockCall(action, payload) {
+    if (!configured() || !cfg.url) return Promise.resolve();
+    return api(action, payload).catch(() => {});
+  }
+  function lockBeat() {
+    if (!lockId || !cfg.operator) return;
+    if (lockOf(lockId)) return; // otra persona ya lo tiene: no le quitamos el aviso
+    lockCall('upsertMany', { records: [{ id: 'lock-' + lockId, updated: now(), data: { 'Matrícula - Origen': ORIGEN_BASE, 'Matrícula - Observaciones': cfg.operator + '|' + Date.now() } }] });
+  }
+  async function acquireLock(id) {
+    releaseLock(); lockId = id;
+    lockTimer = setInterval(() => { lockBeat(); paintLockBar(); }, 60000);
+    if (configured() && cfg.incr) { while (pulling) await new Promise(r => setTimeout(r, 200)); await pull(false, true); } // primero mira si alguien más lo tiene
+    if (lockId === id) { lockBeat(); paintLockBar(); }
+  }
+  function releaseLock() {
+    if (lockTimer) clearInterval(lockTimer); lockTimer = null;
+    if (lockId) { const id = lockId; const mine = !lockOf(id) && (!locks[id] || locks[id].by === cfg.operator); lockId = null; if (mine) lockCall('deleteMany', { ids: ['lock-' + id] }); }
+  }
+  window.addEventListener('beforeunload', () => {
+    if (lockId && configured()) { try { fetch(cfg.url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: cfg.token, action: 'deleteMany', ids: ['lock-' + lockId] }) }); } catch (e) { /* nada */ } }
+  });
+  function paintLockBar() {
+    const el = $('#lockBar'); if (!el) return;
+    const l = ui.id && lockOf(ui.id);
+    el.hidden = !l;
+    if (l) el.textContent = `⚠ ${l.by} tiene abierto a este alumno ahora mismo. Si los dos guardan, gana el último cambio. Coordínense antes de editar.`;
+  }
+
+  // ---------- sincronización incremental ----------
+  let pulling = false, initDone = false;
+  const shiftIso = (iso, ms) => { const t = Date.parse(iso); return isNaN(t) ? '' : new Date(t + ms).toISOString(); };
+  async function pull(showToast, silent) {
     if (!configured()) { if (showToast) toast('Configura la hoja de Google primero (Configuración).'); return; }
-    setStatus('busy', 'Sincronizando…');
+    if (pulling) return; pulling = true;
+    if (!silent) setStatus('busy', 'Sincronizando…');
     try {
-      await api('init', { columns: COLS.map(c => c.key) });
-      const { records: remote } = await api('list');
+      if (!initDone) { await api('init', { columns: COLS.map(c => c.key) }); initDone = true; }
+      const stale = !cfg.lastFull || Date.now() - cfg.lastFull > (showToast ? 15 : 60) * 60000;
+      const since = cfg.incr && cfg.since && !stale ? shiftIso(cfg.since, -5 * 60000) : '';
+      const res = await api('list', since ? { since } : {});
+      const remote = res.records || [];
+      const full = !(res.incremental && since);          // `remote` trae todos los registros
+      cfg.incr = !!res.incremental;
+      const serverIds = res.ids ? new Set(res.ids) : new Set(remote.map(r => r.id));
       const qdel = new Set(queue.del), local = new Map(records.map(r => [r.id, r]));
-      let added = 0, updated = 0;
-      const baseRemote = [];
-      let opsRemote = null;
+      let added = 0, updated = 0, gone = 0, maxUpd = full ? '' : (cfg.since || '');
+      let opsRemote = null, baseDirty = false, openChanged = false;
+      const baseNew = new Map(), lockNew = {};
       for (const rr of remote) {
+        if ((rr.updated || '') > maxUpd) maxUpd = rr.updated;
         if (rr.id === OPS_ID) { opsRemote = String((rr.data || {})['Matrícula - Observaciones'] || '').split('|').map(trim).filter(Boolean); continue; }
+        if (rr.id.startsWith('lock-')) { const [by, at] = String((rr.data || {})['Matrícula - Observaciones'] || '').split('|'); if (by) lockNew[rr.id.slice(5)] = { by, at: +at || 0 }; continue; }
         if (qdel.has(rr.id)) continue;
-        if (rr.data && rr.data['Matrícula - Origen'] === ORIGEN_BASE && !local.has(rr.id)) { baseRemote.push(baseIndex({ id: rr.id, updated: rr.updated, data: rr.data })); continue; }
+        const isBase = rr.data && rr.data['Matrícula - Origen'] === ORIGEN_BASE;
         const lr = local.get(rr.id);
-        if (!lr) { records.push({ id: rr.id, updated: rr.updated, data: rr.data }); added++; }
-        else if ((rr.updated || '') > (lr.updated || '') && !queue.up.includes(rr.id)) { Object.keys(lr.data).forEach(k => delete lr.data[k]); Object.assign(lr.data, rr.data); lr.updated = rr.updated; updated++; }
+        if (isBase && !lr) { baseNew.set(rr.id, baseIndex({ id: rr.id, updated: rr.updated, data: rr.data })); continue; }
+        if (!lr) { records.push({ id: rr.id, updated: rr.updated, data: rr.data, s: 1 }); added++; }
+        else if ((rr.updated || '') > (lr.updated || '') && !queue.up.includes(rr.id)) {
+          Object.keys(lr.data).forEach(k => delete lr.data[k]); Object.assign(lr.data, rr.data); lr.updated = rr.updated; updated++;
+          if (ui.view === 'form' && ui.id === rr.id) openChanged = true;
+        }
+      }
+      // bloqueos: en completo se reemplazan; en incremental se mezclan y se quitan los borrados
+      locks = full ? lockNew : Object.assign(locks, lockNew);
+      Object.keys(locks).forEach(k => { if (!serverIds.has('lock-' + k)) delete locks[k]; });
+      // base de consulta
+      const recIds = new Set(records.map(r => r.id));
+      if (full) { baseList = [...baseNew.values()].filter(b => !recIds.has(b.id)); baseDirty = true; }
+      else {
+        const m = new Map(baseList.map(b => [b.id, b])); baseNew.forEach((b, id) => { m.set(id, b); baseDirty = true; });
+        const keep = [...m.values()].filter(b => serverIds.has(b.id) && !recIds.has(b.id));
+        if (keep.length !== baseList.length || baseDirty) baseDirty = true;
+        baseList = keep;
+      }
+      // borrados por otras personas / registros locales sin subir
+      for (const lr of records.slice()) {
+        if (serverIds.has(lr.id)) { lr.s = 1; continue; }
+        if (lr.s && !queue.up.includes(lr.id)) { records = records.filter(x => x.id !== lr.id); gone++; if (ui.id === lr.id) { ui.view = 'list'; ui.id = null; } }
+        else if (!queue.up.includes(lr.id)) queue.up.push(lr.id);
       }
       for (const lr of records) if (applyFixed(lr)) { lr.updated = now(); if (!queue.up.includes(lr.id)) queue.up.push(lr.id); }
-      const rids = new Set(remote.map(r => r.id));
-      for (const lr of records) if (!rids.has(lr.id) && !queue.up.includes(lr.id)) queue.up.push(lr.id);
-      baseList = baseRemote; baseSave();
-      if (opsRemote) { cfg.operators = [...new Set([...(cfg.operators || []), ...opsRemote])]; saveCfg(); if (operators().some(n => !opsRemote.includes(n))) pushOperators(); }
-      else pushOperators();
+      if (baseDirty) baseSave();
+      if (opsRemote) { cfg.operators = [...new Set([...(cfg.operators || []), ...opsRemote])]; if (operators().some(n => !opsRemote.includes(n))) pushOperators(); }
+      else if (full) pushOperators();
+      if (maxUpd) cfg.since = maxUpd; if (full) cfg.lastFull = Date.now(); saveCfg();
       saveQueue(); store(LS.rec, records);
       await flush();
-      renderSoft();
-      if (showToast) toast(`Sincronizado: ${added} nuevos, ${updated} actualizados. Base de consulta: ${baseList.length} alumnos.`);
+      renderSoft(); paintLockBar();
+      if (openChanged) toast('⚠ Otra persona modificó a este alumno. Vuelve a abrir la ficha para ver sus cambios.', 6000);
+      if (showToast) toast(`Sincronizado: ${added} nuevos, ${updated} actualizados${gone ? ', ' + gone + ' borrados por otros' : ''}. Base de consulta: ${baseList.length} alumnos.`);
     } catch (e) {
-      setStatus('bad', 'No se pudo conectar');
+      if (!silent) setStatus('bad', 'No se pudo conectar');
       if (showToast) toast('No se pudo conectar: ' + e.message, 6000);
-    }
+    } finally { pulling = false; refreshStatus(); }
   }
 
   // ---------- modal ----------
@@ -357,6 +430,7 @@
     refreshStatus(); paintBadge(); paintOp();
     const view = $('#view');
     view.replaceChildren(ui.view === 'form' && rec$(ui.id) ? formView(rec$(ui.id)) : listView());
+    paintLockBar();
   }
 
   /** Re-dibuja sin molestar: en una ficha abierta no toca nada (no pierde lo que se está escribiendo ni el scroll); en la lista conserva scroll y cursor. */
@@ -471,6 +545,69 @@
     w.document.close();
   }
 
+  // ---------- ayuda para cargar en SIGES / Pacamara ----------
+  function copyText(t) {
+    const fb = () => { const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = t; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch (e) { /* nada */ } ta.remove(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(fb); else fb();
+  }
+  /** Valor tal como lo pide cada sistema. */
+  function forSystem(c, v, sys) {
+    v = trim(v); if (!v) return '';
+    if (sys === 'pac') {
+      if (c.kind === 'dui') { const n = v.replace(/\D/g, ''); return n.length === 9 ? n.slice(0, 8) + '-' + n[8] : v; }
+      if (c.kind === 'date') return toISO(v) || v;
+      if (c.catalog) { const e = S.equiv.find(x => x[0] === c.catalog && x[1] === v); if (e) return e[2]; }
+    }
+    return v;
+  }
+  function openLoader(rec, sys0) {
+    let sys = sys0 || 'siges'; const d = rec.data;
+    const body = h('div', { class: 'loader' });
+    const paint = () => {
+      const name = sys === 'siges' ? 'SIGES' : 'Pacamara', mark = sys === 'siges' ? CARG.siges : CARG.pac;
+      const cols = COLS.filter(c => c.system !== 'Interno' && (c.system === 'Ambos' || c.system === (sys === 'siges' ? 'SIGES' : 'Pacamara')) && trim(sys === 'siges' ? c.siges : c.pac));
+      const tabs = h('div', { class: 'seg' }, [['siges', 'SIGES'], ['pac', 'Pacamara']].map(([k, t]) => h('button', { type: 'button', class: 'segb' + (sys === k ? ' on ok' : ''), onclick: () => { sys = k; paint(); } }, t + (trim(d[k === 'siges' ? CARG.siges : CARG.pac]) ? ' ✔' : ''))));
+      const done = trim(d[mark]);
+      const bar = h('div', { class: 'loadbar' }, tabs,
+        done ? h('span', { class: 'tag ok' }, 'Cargado: ' + done) : h('span', { class: 'tag bad' }, 'Falta cargar'),
+        h('button', { class: 'btn' + (done ? ' ghost' : ''), type: 'button', onclick: () => {
+          const who = operator(); if (!who) return;
+          d[mark] = done ? '' : `${today()} · ${who}`; touch(rec); paint(); renderSoft();
+          toast(done ? 'Marca quitada.' : `Marcado como cargado en ${name}.`);
+        } }, done ? 'Quitar marca' : `✔ Ya lo cargué en ${name}`));
+      const groups = new Map();
+      cols.forEach(c => { if (!groups.has(c.group)) groups.set(c.group, []); groups.get(c.group).push(c); });
+      const parts = [...groups.entries()].filter(([g]) => STEPS.includes(g)).map(([g, list]) => {
+        const rows = list.map(c => {
+          const v = forSystem(c, d[c.key], sys), fname = sys === 'siges' ? c.siges : c.pac;
+          return h('div', { class: 'lrow' + (v ? '' : ' vac') },
+            h('span', { class: 'lname' }, fname, c.req ? h('b', { title: 'Obligatorio: ' + c.req }, ' *') : null),
+            h('span', { class: 'lval' }, v || '— vacío —'),
+            v ? h('button', { class: 'btn ghost small', type: 'button', onclick: e => { copyText(v); e.target.textContent = '✔'; setTimeout(() => (e.target.textContent = 'Copiar'), 900); } }, 'Copiar') : h('span'));
+        });
+        const all = list.map(c => [sys === 'siges' ? c.siges : c.pac, forSystem(c, d[c.key], sys)]).filter(x => x[1]).map(x => x.join(': ')).join('\n');
+        return h('div', { class: 'lgroup' }, h('div', { class: 'lhead' }, h('b', {}, g), h('button', { class: 'btn ghost small', type: 'button', onclick: () => { copyText(all); toast('Paso copiado como lista.'); } }, 'Copiar paso')), ...rows);
+      });
+      body.replaceChildren(bar, h('p', { class: 'note' }, `Abre ${name} y copia cada dato en el mismo orden. Los datos van como ese sistema los pide${sys === 'pac' ? ' (sexo y listas con sus nombres de Pacamara, DUI con guion, fecha AAAA-MM-DD)' : ' (fecha dd/mm/aaaa, DUI sin guion)'}. El NIE y el DUI los escribes tú en el sistema.`), ...parts);
+    };
+    paint();
+    openModal('Cargar en SIGES / Pacamara · ' + listName(d), body);
+  }
+
+  function printMissing(rows) {
+    const list = rows.filter(r => docsMissing(r.data).length || /falta/i.test(r.data[OBS] || ''));
+    if (!list.length) return toast('Nadie en el filtro actual tiene documentos marcados como faltantes.');
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const groups = new Map();
+    list.forEach(r => { const g = secOf(r.data) || 'Sin grado'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
+    const body = [...groups.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(g => `<h2>${esc(g)} <small>(${groups.get(g).length})</small></h2><table><thead><tr><th>#</th><th>Estudiante</th><th>Responsable</th><th>Teléfono</th><th>Documentos que faltan</th><th>Entregado</th></tr></thead><tbody>${groups.get(g).sort((a, b) => byName(a, b)).map((r, i) => `<tr><td>${i + 1}</td><td>${esc(listName(r.data))}</td><td>${esc(trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '')}</td><td>${esc(r.data['Resp - Teléfono 1'])}</td><td>${esc(docsMissing(r.data).join(', ') || trim(r.data[OBS]).replace(/\n/g, ' '))}</td><td class="c">☐</td></tr>`).join('')}</tbody></table>`).join('');
+    const w = window.open('', '_blank');
+    if (!w) return toast('El navegador bloqueó la ventana. Permite ventanas emergentes para imprimir.');
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>Documentos faltantes</title><style>body{font:12px Arial;margin:14px}h1{font-size:16px;margin:0 0 4px}h2{font-size:14px;margin:14px 0 4px}small{color:#666;font-weight:normal}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:3px 5px}th{background:#eee;font-size:11px;text-align:left}td.c{text-align:center;width:50px}@media print{.np{display:none}h2{break-after:avoid}}</style>
+<button class="np" onclick="print()">Imprimir</button><h1>Documentos faltantes · matrícula 2027 · 11674 Complejo Educativo Dr. Humberto Romero Alvergue</h1><p>${list.length} estudiantes · ${today()}</p>${body}`);
+    w.document.close();
+  }
+
   function openBlock(rows) {
     const b = Object.assign({ 'Ingreso - Año lectivo': String(new Date().getFullYear() + 1) }, cfg.block || {});
     const keys = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
@@ -521,6 +658,10 @@
       if (ui.status === 'obs' && !trim(r.data[OBS])) return false;
       if (ui.status === 'ok' && missingOf(r).length) return false;
       if (ui.status === 'falta' && !missingOf(r).length) return false;
+      if (ui.status === 'c_sg' && trim(r.data[CARG.siges])) return false;
+      if (ui.status === 'c_pa' && trim(r.data[CARG.pac])) return false;
+      if (ui.status === 'dfalta' && !docsMissing(r.data).length) return false;
+      if (ui.status === 'dsin' && !docsPending(r.data)) return false;
       if (ui.status === 'vpend' && isVerified(r.data)) return false;
       if (ui.status === 'vok' && r.data[V.docs] !== DOCS_OK) return false;
       if (ui.status === 'vfalta' && r.data[V.docs] !== DOCS_FALTA) return false;
@@ -563,7 +704,7 @@
     const chipsRow = anyF ? h('div', { class: 'fchips' }, ['ciclo', 'grado', 'sec'].flatMap(k => [...F[k]].map(v =>
       h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { F[k].delete(v); render(); } }, v, ' ✕')))) : null;
     const clr = anyF ? h('button', { class: 'btn ghost', onclick: () => { F.ciclo.clear(); F.grado.clear(); F.sec.clear(); render(); } }, 'Quitar filtros') : null;
-    const stSel = h('select', {}, [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Datos completos']].map(([v, t]) => h('option', { value: v }, t)));
+    const stSel = h('select', {}, [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Datos completos']].map(([v, t]) => h('option', { value: v }, t)));
     stSel.value = ui.status; stSel.addEventListener('change', () => { ui.status = stSel.value; render(); });
 
     ui.visible = rows;
@@ -589,11 +730,11 @@
       return det;
     }
     const table = h('table', {},
-      h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'Matriculado en', 'Físico', 'Observaciones', ''].map(t => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'Matriculado en', 'Físico', 'Documentos', 'Observaciones', ''].map(t => h('th', {}, t)))),
       h('tbody', {}, rows.map(r => {
         const miss = missingOf(r);
         return h('tr', { class: 'row', onclick: () => openRec(r.id) },
-          h('td', {}, listName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
+          h('td', {}, listName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
           h('td', {}, trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '—'),
           h('td', {}, miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length}`) : h('span', { class: 'tag ok' }, 'Completo')),
           h('td', { class: 'mat' },
@@ -602,8 +743,11 @@
           h('td', {}, isVerified(r.data)
             ? h('span', { class: 'tag ' + (r.data[V.docs] === DOCS_OK ? 'ok' : 'bad'), title: `${r.data[V.docs]}\n${r.data[V.fecha] || ''} ${r.data[V.por] || ''}` }, r.data[V.docs] === DOCS_OK ? '✔ Completo' : '✔ Faltantes')
             : h('button', { class: 'btn small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar')),
+          h('td', {}, docsMissing(r.data).length ? h('span', { class: 'tag bad', title: docsMissing(r.data).join('\n') }, `Faltan ${docsMissing(r.data).length}`) : docsPending(r.data) ? h('span', { class: 'muted', title: 'Sin revisar: ' + docsPending(r.data) }, '—') : h('span', { class: 'tag ok' }, '✔')),
           h('td', { title: trim(r.data[OBS]) }, trim(r.data[OBS]) ? h('span', { class: 'tag bad' }, '📝 ' + (trim(r.data[OBS]).split('\n')[0].slice(0, 34) + (trim(r.data[OBS]).length > 34 ? '…' : ''))) : '—'),
           h('td', { class: 'actions' },
+            h('button', { class: 'btn small', title: 'Ver los datos en el orden que piden SIGES y Pacamara, con botón copiar', onclick: e => { e.stopPropagation(); openLoader(r); } }, 'Cargar'),
+            ' ',
             h('button', { class: 'btn ghost small', title: 'Duplicar (mismo responsable y domicilio)', onclick: e => { e.stopPropagation(); dupRec(r.id); } }, 'Duplicar'),
             ' ',
             h('button', { class: 'btn danger small', onclick: e => { e.stopPropagation(); delRec(r.id); } }, 'Borrar')));
@@ -624,6 +768,7 @@
       avance(),
       h('div', { class: 'toolbar' }, search, cicSel, graSel, secSel, stSel, clr,
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
+        h('button', { class: 'btn ghost', title: 'Imprime quiénes deben documentos, por grado y sección, con teléfono del responsable', onclick: () => printMissing(rows) }, '🖨 Documentos faltantes'),
         h('button', { class: 'btn ghost', onclick: () => newRec({ [V.tipo]: 'Nuevo ingreso', [V.origen]: 'Nuevo ingreso', [V.docs]: 'Pendiente' }) }, '+ Nuevo ingreso'),
         h('button', { class: 'btn', onclick: () => newRec() }, '+ Nuevo estudiante')),
       blockBar, chipsRow,
@@ -656,7 +801,7 @@
     if (!queue.del.includes(id)) queue.del.push(id);
     saveQueue(); store(LS.rec, records); flushSoon(); render();
   }
-  function openRec(id) { ui.view = 'form'; ui.id = id; ui.step = 0; ui.full = false; render(); window.scrollTo(0, 0); }
+  function openRec(id) { ui.view = 'form'; ui.id = id; ui.step = 0; ui.full = false; render(); window.scrollTo(0, 0); acquireLock(id); }
 
   // ---------- vista: formulario ----------
   function formView(rec) {
@@ -795,18 +940,24 @@
       pairs.forEach(([a, b]) => { const v = d['Est - ' + a]; if (v) d['Resp - ' + b] = v; });
       touch(rec); render(); toast('Dirección copiada.');
     }
-    function backToList() { ui.view = 'list'; ui.id = null; render(); }
+    function backToList() { releaseLock(); ui.view = 'list'; ui.id = null; render(); }
 
     function obsBox() {
       const c = BYKEY[OBS];
       const f = field(c, d, after);
       const ta = f.querySelector('textarea'); ta.rows = 3; ta.placeholder = 'Documentos que faltan, acuerdos con la familia, avisos…';
-      const chips = h('div', { class: 'chips' }, DOC_CHIPS.map(t => h('button', { class: 'chip', type: 'button', onclick: () => {
-        if (ta.value.includes(t)) return;
-        ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + '• ' + t;
-        ta.dispatchEvent(new Event('input'));
-      } }, '+ ' + t.replace('Falta ', ''))));
-      return h('div', { class: 'obs' }, h('h3', {}, 'Observaciones de esta matrícula'), f, chips);
+      const docs = h('div', { class: 'docs' });
+      const paintDocs = () => {
+        docs.replaceChildren(...DOCS.map(([k, t]) => h('div', { class: 'docrow' }, h('span', {}, t),
+          h('span', { class: 'seg' }, ['Recibido', 'Falta', 'No aplica'].map(v => h('button', { type: 'button', class: 'segb ' + (d[k] === v ? 'on ' + (v === 'Falta' ? 'bad' : v === 'Recibido' ? 'ok' : 'na') : ''), onclick: () => {
+            d[k] = d[k] === v ? '' : v; touch(rec); savedEl.textContent = 'Guardado'; paintDocs();
+          } }, v))))),
+          h('div', { class: 'docbtns' },
+            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { DOCS.forEach(([k]) => { d[k] = 'Recibido'; }); touch(rec); savedEl.textContent = 'Guardado'; paintDocs(); } }, 'Todos recibidos'),
+            h('span', { class: 'hint' }, docsMissing(d).length ? 'Faltan: ' + docsMissing(d).join(', ') : docsPending(d) ? `${docsPending(d)} sin revisar` : 'Documentos al día')));
+      };
+      paintDocs();
+      return h('div', { class: 'obs' }, h('h3', {}, 'Documentos y observaciones de esta matrícula'), docs, f);
     }
 
     function valBox() {
@@ -845,8 +996,10 @@
       h('div', { class: 'form-head' },
         h('div', {}, nameEl, h('div', { class: 'who' }, [secOf(d), d['Est - NIE'] && 'NIE ' + d['Est - NIE']].filter(Boolean).join(' · ') || 'Nuevo registro')),
         h('div', { class: 'tools' }, savedEl,
+          h('button', { class: 'btn ghost', title: 'Datos en el orden de SIGES y Pacamara, con botón copiar', onclick: () => openLoader(rec) }, '📋 Cargar en SIGES / Pacamara'),
           h('button', { class: 'btn ghost', onclick: backToList }, '← Lista'),
           h('button', { class: 'btn', onclick: () => { backToList(); newRec(); } }, 'Guardar y nuevo'))),
+      h('div', { id: 'lockBar', class: 'warn', hidden: true }),
       matchEl,
       quick ? quickPanel() : h('div', {}, obsBox(), h('div', { class: 'layout' }, navEl, panel)),
       valBox());
@@ -951,6 +1104,8 @@
   { let ch = false; records.forEach(r => { if (applyFixed(r)) { r.updated = now(); if (!queue.up.includes(r.id)) queue.up.push(r.id); ch = true; } }); if (ch) { saveRecords(); saveQueue(); } }
   render(); paintOp(); paintNews();
   checkVersion(); setInterval(checkVersion, 2 * 60000);
+  // Sincronización automática (solo si la hoja ya usa la versión nueva del script: es liviana)
+  setInterval(() => { if (!document.hidden && configured() && cfg.incr) pull(false, true); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
   if (!cfg.operator) openOperator();
   baseLoad();
