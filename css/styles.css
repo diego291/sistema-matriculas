@@ -294,3 +294,13 @@ details.acc .grid{padding:10px 14px 12px}
 .acc-bar .sp{flex:1}
 .acc-bar kbd{font:inherit;font-size:11px;background:rgba(255,255,255,.25);border-radius:4px;padding:0 5px;margin-left:4px}
 details.acc [hidden]{display:none!important}
+
+/* marcas de campos editados */
+.field.edited input,.field.edited select,.field.edited textarea{background:#eaf7ee;border-color:#6cc28a}
+.field .chg{margin-top:4px;font-size:11px;color:#1b6b3a;font-weight:600}
+.field .chg s{color:#9a6a6a;font-weight:400}
+.sumbox{background:#fff;border:1px solid #cfd6e0;border-radius:12px;padding:10px 14px;margin-bottom:10px}
+.sumbox[hidden]{display:none}
+.sum-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.sum-r{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #eef1f6;font-size:13px;flex-wrap:wrap}
+.sum-r .k{width:220px;color:#667085}.sum-r .a{color:#9a6a6a;font-size:12px}.sum-r .when{margin-left:auto;color:#667085;font-size:12px}

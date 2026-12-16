@@ -2170,6 +2170,20 @@ window.SCHEMA = {
    "note": "Alumno de nuevo ingreso que aún no tiene NIE (se marca con la casilla).",
    "example": "",
    "upper": false
+  },
+  {
+   "key": "Matrícula - Cambios",
+   "label": "Cambios",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "text",
+   "catalog": null,
+   "note": "Registro interno de campos editados (antes, hora y quién). Lo llena la web.",
+   "example": "",
+   "upper": false
   }
  ],
  "groups": [

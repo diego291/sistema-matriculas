@@ -124,6 +124,25 @@
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const byName = (a, b) => norm(listName(a.data)).localeCompare(norm(listName(b.data)), 'es');
   const SINNIE = 'Matrícula - Sin NIE';
+  const CHG = 'Matrícula - Cambios';
+  const chgParse = rec => { try { const a = JSON.parse(rec.data[CHG] || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const SKIPCHG = /Nombre en partida/;
+  /** Anota qué campos se editaron en esta ficha: valor de antes, hora y quién. */
+  function trackChanges(rec) {
+    const sn = ui.snap; if (!sn || sn.id !== rec.id) return;
+    const d = rec.data, log = chgParse(rec); let ch = false;
+    for (const c of COLS) {
+      if (c.system === 'Interno' || SKIPCHG.test(c.key)) continue;
+      const k = c.key, cur = trim(d[k]), was = trim(sn.d[k]), i = log.findIndex(x => x.k === k);
+      if (i < 0) { if (cur !== was) { log.push({ k, a: was, v: cur, t: new Date().toISOString(), by: cfg.operator || 'Sin nombre' }); ch = true; } }
+      else if (cur !== log[i].v) {
+        if (cur === trim(log[i].a)) log.splice(i, 1); else { log[i].v = cur; log[i].t = new Date().toISOString(); log[i].by = cfg.operator || 'Sin nombre'; }
+        ch = true;
+      }
+    }
+    if (ch) { const out = log.slice(-60); if (out.length) d[CHG] = JSON.stringify(out); else delete d[CHG]; }
+  }
+  const chgTime = iso => { const t = new Date(iso); if (isNaN(t)) return ''; const hm = t.toLocaleTimeString('es-SV', { hour: '2-digit', minute: '2-digit', hour12: false }); return t.toDateString() === new Date().toDateString() ? 'hoy ' + hm : t.toLocaleDateString('es-SV', { day: '2-digit', month: '2-digit' }) + ' ' + hm; };
   const CARG = { siges: 'Matrícula - Cargado SIGES', pac: 'Matrícula - Cargado Pacamara' };
   const inSiges = d => d[V.siges] === 'Matrícula abierta en SIGES' || !!trim(d[CARG.siges]);
   const inPaca = d => !!trim(d['Ingreso - Sección actual (referencia)']) || !!trim(d[CARG.pac]);
@@ -199,6 +218,7 @@
   function touch(rec) {
     rec.updated = now(); _mo.delete(rec.id); paintRailSoon();
     rec.data[EDBY] = cfg.operator || 'Sin nombre';
+    trackChanges(rec);
     saveRecords();
     if (!queue.up.includes(rec.id)) { queue.up.push(rec.id); saveQueue(); }
     flushSoon();
@@ -941,7 +961,7 @@
   function newRec(extra) {
     const r = { id: uid(), updated: now(), data: Object.assign(newData(), extra || {}) };
     records.push(r); touch(r);
-    openRec(r.id);
+    openRec(r.id, true);
   }
   function dupRec(id) {
     const src = rec$(id); if (!src) return;
@@ -950,7 +970,7 @@
     for (const k of Object.keys(d)) if (drop.test(k)) delete d[k];
     delete d[OBS];
     const r = { id: uid(), updated: now(), data: Object.assign(newData(), d, FIXED) };
-    records.push(r); touch(r); openRec(r.id);
+    records.push(r); touch(r); openRec(r.id, true);
     toast('Duplicado: se copiaron apellidos, responsable, domicilio y datos del hogar.');
   }
   function delRec(id) {
@@ -961,7 +981,7 @@
     if (!queue.del.includes(id)) queue.del.push(id);
     saveQueue(); store(LS.rec, records); flushSoon(); render();
   }
-  function openRec(id) { ui.view = 'form'; ui.id = id; ui.step = 0; ui.full = false; ui.acc = null; render(); window.scrollTo(0, 0); acquireLock(id); }
+  function openRec(id, fresh) { ui.view = 'form'; ui.id = id; ui.step = 0; ui.full = false; ui.acc = null; ui.snap = null; ui.snapFor = fresh ? null : id; render(); window.scrollTo(0, 0); acquireLock(id); }
 
   // ---------- vista: formulario ----------
   function formView(rec) {
@@ -1027,6 +1047,7 @@
       return h('label', { class: 'sinnie', title: 'Para nuevo ingreso sin NIE todavía: deja de pedirse la identificación y el alumno puede quedar completado.' }, i, ' Nuevo ingreso: aún no tiene NIE');
     };
     if (!trim(d[MAIL]) && mailOf(d['Est - NIE'])) d[MAIL] = mailOf(d['Est - NIE']);   // solo en pantalla; se guarda cuando se edita
+    if (ui.snapFor === rec.id) { ui.snap = { id: rec.id, d: Object.assign({}, d) }; ui.snapFor = null; }
     let prevNie = trim(d['Est - NIE']);
     const after = (c) => {
       suggest(c);
@@ -1145,7 +1166,7 @@
       openModal('Copiar la dirección de otro alumno', h('div', {}, filt,
         to === 'Est' ? h('label', { class: 'note', style: 'display:flex;gap:8px;align-items:center;margin:8px 0' }, both, 'Copiarla también al responsable') : null, list));
     }
-    function backToList() { releaseLock(); ui.view = 'list'; ui.id = null; render(); }
+    function backToList() { releaseLock(); ui.view = 'list'; ui.id = null; ui.snap = null; render(); }
     ui.ctrlEnter = () => {
       if (!$('#modal').hidden) return;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -1235,7 +1256,7 @@
       const status = h('span', {});
       const missSet = () => new Set(missingOf(rec).map(m => m.key));
       const secEls = [];
-      const miss0 = missSet(), hasId0 = EST_IDS.some(k => trim(d[k])) || d[SINNIE] === 'Sí';
+      const miss0 = missSet(), hasId0 = EST_IDS.some(k => trim(d[k])) || d[SINNIE] === 'Sí', chg0 = new Set(chgParse(rec).map(x => x.k));
       for (const S of SECS) {
         const cols = COLS.filter(c => S.groups.includes(c.group) && c.system !== 'Interno' && sysVisible(c));
         const main = h('div', { class: 'grid' }), extra = h('div', { class: 'grid' });
@@ -1244,16 +1265,16 @@
         const pill = h('span', { class: 'pill2' }), ico = h('span', { class: 'acc-i' });
         for (const c of cols) {
           const f = field(c, d, afterRapid); f.hidden = !visible(c, d); els.set(c.key, f);
-          const isShown = miss0.has(c.key) || A.shown.has(c.key) || (S.k === 'est' && EST_IDS.includes(c.key) && !hasId0);
+          const isShown = miss0.has(c.key) || chg0.has(c.key) || A.shown.has(c.key) || (S.k === 'est' && EST_IDS.includes(c.key) && !hasId0);
           if (isShown) A.shown.add(c.key);
           (isShown ? main : extra).append(f); home.set(c.key, { main, extra, S: S.k });
         }
         const paintMore = () => { const n = extra.querySelectorAll('.field:not([hidden])').length; moreBtn.textContent = (A.more[S.k] ? 'Ocultar' : 'Ver') + ` los demás campos (${n})`; moreBtn.hidden = !n; extra.hidden = !A.more[S.k]; };
         moreBtn.onclick = () => { A.more[S.k] = !A.more[S.k]; paintMore(); };
         const keys = cols.map(c => c.key);
-        const paintSec = () => {
+        const paintSec = (ed) => {
           const m = missSet(), n = keys.filter(k => m.has(k)).length;
-          pill.className = 'pill2 ' + (n ? 'bad' : 'ok'); pill.textContent = n ? `Falta${n > 1 ? 'n' : ''} ${n}` : 'Completo'; ico.textContent = n ? '⚠' : '✔'; ico.className = 'acc-i ' + (n ? 'bad' : 'ok');
+          pill.className = 'pill2 ' + (n ? 'bad' : 'ok'); pill.textContent = (n ? `Falta${n > 1 ? 'n' : ''} ${n}` : 'Completo') + (ed ? ` · ${ed} editado${ed > 1 ? 's' : ''}` : ''); ico.textContent = n ? '⚠' : '✔'; ico.className = 'acc-i ' + (n ? 'bad' : 'ok');
           paintMore();
         };
         det.open = A.open[S.k] != null ? A.open[S.k] : keys.some(k => miss0.has(k));
@@ -1265,12 +1286,18 @@
       function paintState() {
         const m = missSet(), n = m.size;
         status.className = 'pill2 ' + (n ? 'bad' : 'ok'); status.textContent = n ? `Faltan ${n} obligatorios` : 'Obligatorios completos';
+        const log = chgParse(rec), lg = new Map(log.map(x => [x.k, x]));
         els.forEach((el, k) => {
           el.hidden = !visible(BYKEY[k], d);
+          const e = lg.get(k);
           el.classList.toggle('missing', m.has(k) && !!BYKEY[k].req && !trim(d[k]));
-          if (m.has(k) && !A.shown.has(k)) { A.shown.add(k); const hm = home.get(k); if (hm) hm.main.append(el); }
+          el.classList.toggle('edited', !!e);
+          let note = el.querySelector(':scope > .chg'); if (note) note.remove();
+          if (e) el.append(h('div', { class: 'chg' }, '✔ editado · antes: ', h('s', {}, e.a || 'vacío'), ` · ${chgTime(e.t)} · ${String(e.by || '').split(' ')[0]}`));
+          if ((m.has(k) || e) && !A.shown.has(k)) { A.shown.add(k); const hm = home.get(k); if (hm) hm.main.append(el); }
         });
-        secEls.forEach(x => x.paintSec());
+        secEls.forEach(x => { const n = x.keys.filter(k => lg.has(k)).length; x.paintSec(n); });
+        paintSummary(log);
         if (barN) barN.textContent = n ? `Faltan ${n} obligatorios` : 'Todo completo';
       }
       function nextPending() {
@@ -1284,9 +1311,23 @@
       }
       function afterRapid(c) { after(c); paintState(); }
       let barN = null;
+      const sumBox = h('div', { class: 'sumbox' });
+      function paintSummary(log) {
+        sumBox.hidden = !log.length;
+        if (!log.length) return;
+        const lab = k => (k.startsWith('Resp') ? 'Responsable' : 'Estudiante') + ' · ' + (BYKEY[k] ? BYKEY[k].label : k);
+        sumBox.replaceChildren(
+          h('div', { class: 'sum-h' }, h('b', {}, `Lo que editaste en esta ficha (${log.length})`), h('span', { class: 'sp' }),
+            h('button', { class: 'linkbtn', type: 'button', title: 'Quita las marcas de «editado» (los datos no se tocan)', onclick: () => { delete d[CHG]; ui.snap = ui.snap && { id: rec.id, d: Object.assign({}, d) }; touch(rec); paintState(); } }, 'Limpiar marcas')),
+          ...log.slice().reverse().map(e => h('div', { class: 'sum-r' },
+            h('span', { class: 'k' }, lab(e.k)), h('span', { class: 'a' }, e.a || 'vacío', ' →'), h('b', { class: 'v' }, e.v || 'vacío'),
+            h('span', { class: 'when' }, `${chgTime(e.t)} · ${String(e.by || '').split(' ')[0]}`),
+            h('button', { class: 'linkbtn', type: 'button', onclick: () => { d[e.k] = e.a; touch(rec); render(); toast('Cambio deshecho: ' + lab(e.k)); } }, 'Deshacer'))));
+      }
       const wrap = h('div', {},
         h('div', { class: 'rapid-bar' }, h('b', {}, 'Llenado rápido'), status, h('span', { class: 'sp' }),
           h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.full = true; render(); } }, 'Ficha completa por pasos')),
+        sumBox,
         ...secEls.map(x => x.det),
         obsBox(),
         h('div', { class: 'acc-bar' },
