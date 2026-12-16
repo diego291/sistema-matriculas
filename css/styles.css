@@ -121,3 +121,14 @@ td.actions{text-align:right}
 .obs .badge,.obs .hint{display:none}
 
 .field input.fixed{background:#eef2f7;color:#334;font-weight:600;cursor:not-allowed}
+
+.ms{position:relative}
+.ms>summary{list-style:none;cursor:pointer;padding:9px 12px;border:1px solid #cfd6e0;border-radius:8px;background:#fff;font-size:14px;white-space:nowrap}
+.ms>summary::-webkit-details-marker{display:none}
+.ms.on>summary{border-color:#1f5fbf;background:#eaf1fc;font-weight:600}
+.ms-pop{position:absolute;z-index:30;top:100%;left:0;margin-top:4px;min-width:240px;max-height:340px;overflow:auto;background:#fff;border:1px solid #cfd6e0;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:6px}
+.ms-bar{display:flex;gap:6px;padding:2px 2px 6px;border-bottom:1px solid #eef1f5;margin-bottom:4px}
+.ms-all{border:0;background:none;color:#1f5fbf;cursor:pointer;font-size:13px;padding:2px 6px}
+.ms-opt{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:14px}
+.ms-opt:hover{background:#f2f5fa}.ms-opt span{flex:1}.ms-opt em{font-style:normal;color:#789;font-size:12px}
+.btn.ghost{background:#fff;color:#1f5fbf;border:1px solid #1f5fbf}
