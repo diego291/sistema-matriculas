@@ -475,6 +475,7 @@
       else if (c.kind === 'dui') { v = maskDui(v); input.value = v; }
       else if (c.kind === 'tel' || c.kind === 'id') { v = v.replace(/[^\d-]/g, ''); if (c.kind === 'tel') v = v.replace(/\D/g, ''); input.value = v; }
       else if (isUpper(c)) v = v.toUpperCase();
+      else if (c.kind === 'email') { v = v.trim().toLowerCase(); if (input.value !== v) { const p = input.selectionStart; input.value = v; try { input.setSelectionRange(p, p); } catch (e) {} } }   // SIGES rechaza correos con mayúsculas
       data[c.key] = v.trim ? (c.kind === 'long' || c.kind === 'text' || c.kind === 'email' ? v : v.trim()) : v;
       const e = errorOf(c, data[c.key]);
       err.textContent = e; wrap.classList.toggle('invalid', !!e);
@@ -707,7 +708,7 @@
           id: r.id, nombre: listName(r.data) || '(sin nombre)', completo: !missingOf(r).length,
           grupo: (dd['Ingreso - Grado'] && dd['Ingreso - Sección']) ? [dd['Ingreso - Año lectivo'], dd['Ingreso - Grado'], dd['Ingreso - Sección']].join('|') : '',
           items: COLS.filter(c => c.system !== 'Interno' && (c.system === 'Ambos' || c.system === (sys === 'siges' ? 'SIGES' : 'Pacamara')) && trim(sys === 'siges' ? c.siges : c.pac) && trim(dd[c.key]))
-            .map(c => ({ key: c.key, scope: c.key.split(' - ')[0], name: String(sys === 'siges' ? c.siges : c.pac).replace(/\*$/, '').trim(), value: forSystem(c, dd[c.key], sys), kind: c.kind }))
+            .map(c => ({ key: c.key, scope: c.key.split(' - ')[0], name: String(sys === 'siges' ? c.siges : c.pac).replace(/\*$/, '').trim(), value: c.kind === 'email' ? String(forSystem(c, dd[c.key], sys)).trim().toLowerCase() : forSystem(c, dd[c.key], sys), kind: c.kind }))
         };
       })
     };
