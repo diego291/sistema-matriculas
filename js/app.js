@@ -175,7 +175,7 @@
   const rec$ = id => records.find(r => r.id === id);
   function touch(rec) {
     rec.updated = now();
-    rec.data[EDBY] = cfg.operator || askOperator() || 'Sin nombre';
+    rec.data[EDBY] = cfg.operator || 'Sin nombre';
     saveRecords();
     if (!queue.up.includes(rec.id)) { queue.up.push(rec.id); saveQueue(); }
     flushSoon();
@@ -235,7 +235,9 @@
       const qdel = new Set(queue.del), local = new Map(records.map(r => [r.id, r]));
       let added = 0, updated = 0;
       const baseRemote = [];
+      let opsRemote = null;
       for (const rr of remote) {
+        if (rr.id === OPS_ID) { opsRemote = String((rr.data || {})['Matrícula - Observaciones'] || '').split('|').map(trim).filter(Boolean); continue; }
         if (qdel.has(rr.id)) continue;
         if (rr.data && rr.data['Matrícula - Origen'] === ORIGEN_BASE && !local.has(rr.id)) { baseRemote.push(baseIndex({ id: rr.id, updated: rr.updated, data: rr.data })); continue; }
         const lr = local.get(rr.id);
@@ -246,6 +248,8 @@
       const rids = new Set(remote.map(r => r.id));
       for (const lr of records) if (!rids.has(lr.id) && !queue.up.includes(lr.id)) queue.up.push(lr.id);
       baseList = baseRemote; baseSave();
+      if (opsRemote) { cfg.operators = [...new Set([...(cfg.operators || []), ...opsRemote])]; saveCfg(); if (operators().some(n => !opsRemote.includes(n))) pushOperators(); }
+      else pushOperators();
       saveQueue(); store(LS.rec, records);
       await flush();
       renderSoft();
@@ -350,7 +354,7 @@
 
   // ---------- vista: lista ----------
   function render() {
-    refreshStatus(); paintBadge();
+    refreshStatus(); paintBadge(); paintOp();
     const view = $('#view');
     view.replaceChildren(ui.view === 'form' && rec$(ui.id) ? formView(rec$(ui.id)) : listView());
   }
@@ -365,17 +369,63 @@
   }
 
   const today = () => { const t = new Date(); return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`; };
-  function askOperator() {
-    if (cfg.operator || cfg.asked) return cfg.operator || '';
-    cfg.asked = true; saveCfg();
-    const n = (prompt('¿Cuál es tu nombre? Queda registrado en tus cambios para que el equipo vea quién hizo qué.') || '').trim();
-    if (n) { cfg.operator = n; saveCfg(); }
-    return n;
+  // ---------- quién digita ----------
+  const operators = () => [...new Set([...(APP.operators || []), ...(cfg.operators || [])])].sort((x, y) => x.localeCompare(y, 'es'));
+  const OPS_ID = 'cfg-digitadores';
+  async function pushOperators() {
+    if (!configured()) return;
+    try { await api('upsertMany', { records: [{ id: OPS_ID, updated: now(), data: { 'Matrícula - Origen': 'Config', 'Matrícula - Observaciones': operators().join('|') } }] }); } catch (e) { /* se reintenta al sincronizar */ }
   }
-  function operator() {
-    if (!cfg.operator) { cfg.asked = false; askOperator(); }
-    return cfg.operator || '';
+  function paintOp() { const el = $('#opName'); if (el) el.textContent = cfg.operator ? cfg.operator.split(' ').slice(0, 2).join(' ') : 'Elegir'; }
+  function openOperator() {
+    const sel = h('select', {});
+    const fill = v => { sel.replaceChildren(h('option', { value: '' }, '— elige quién digita —'), ...operators().map(n => h('option', { value: n }, n))); sel.value = v || ''; };
+    fill(cfg.operator);
+    const nuevo = h('input', { type: 'text', placeholder: 'Nombre completo de otra persona', autocomplete: 'off' });
+    const addBtn = h('button', { class: 'btn ghost', type: 'button', onclick: () => {
+      const n = trim(nuevo.value).replace(/\s+/g, ' '); if (!n) return;
+      cfg.operators = [...new Set([...(cfg.operators || []), n])]; saveCfg(); nuevo.value = ''; fill(n); pushOperators(); toast('Agregado a la lista: ' + n);
+    } }, '+ Agregar a la lista');
+    const body = h('div', {},
+      h('p', { class: 'note' }, 'Elige quién está digitando. Queda registrado en cada cambio y solo te lo pedimos una vez en este equipo. Si no estás en la lista, agrégate.'),
+      h('div', { class: 'field wide' }, h('label', {}, 'Quien digita'), sel),
+      h('div', { class: 'field wide', style: 'margin-top:12px' }, h('label', {}, 'Agregar otra persona'), h('div', { style: 'display:flex;gap:8px' }, nuevo, addBtn)),
+      h('div', { class: 'form-actions' }, h('button', { class: 'btn', onclick: () => {
+        if (!sel.value) return toast('Elige un nombre de la lista.');
+        cfg.operator = sel.value; saveCfg(); closeModal(); paintOp(); render(); toast('Digitando: ' + cfg.operator);
+      } }, 'Continuar')));
+    nuevo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addBtn.click(); } });
+    openModal('¿Quién digita?', body);
   }
+  function operator() { if (!cfg.operator) { openOperator(); return ''; } return cfg.operator; }
+  // ---------- novedades y aviso de nueva versión ----------
+  const VER = window.APP_VERSION || '0';
+  function paintNews() { const el = $('#newsBadge'); if (el) el.hidden = cfg.seenNews === VER || VER === '0'; }
+  function openNews() {
+    const body = h('div', { class: 'news' }, (window.APP_CHANGELOG || []).map(n => h('div', { class: 'news-i' },
+      h('div', { class: 'note' }, n.fecha), h('b', {}, n.titulo), h('ul', {}, n.items.map(t => h('li', {}, t))))));
+    openModal('Novedades del sistema', body);
+    cfg.seenNews = VER; saveCfg(); paintNews();
+  }
+  let updShown = false;
+  function showUpdate(j) {
+    if (updShown) return; updShown = true;
+    const bar = $('#updateBar');
+    bar.replaceChildren(h('span', {}, '🔔 Hay una nueva versión del sistema' + (j.nota ? ': ' + j.nota : '') + '. Recarga para usarla.'),
+      h('button', { class: 'btn small', onclick: () => { location.href = location.pathname + '?r=' + encodeURIComponent(j.v) + location.hash; } }, 'Recargar ahora'),
+      h('button', { class: 'btn ghost small', title: 'Avisar de nuevo en unos minutos', onclick: () => { bar.hidden = true; setTimeout(() => { updShown = false; checkVersion(); }, 5 * 60000); } }, 'Más tarde'));
+    bar.hidden = false;
+  }
+  async function checkVersion() {
+    if (VER === '0') return;
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const j = await r.json();
+      if (j && j.v && j.v !== VER) showUpdate(j);
+    } catch (e) { /* sin conexión: se revisa luego */ }
+  }
+
   // ---------- actividad reciente ----------
   const parseTs = t => { const x = Date.parse(t || ''); return isNaN(x) ? 0 : x; };
   const ago = t => {
@@ -890,6 +940,8 @@
   // ---------- arranque ----------
   $('#btnConfig').addEventListener('click', openConfig);
   $('#btnExport').addEventListener('click', exportCsv);
+  $('#btnOperator').addEventListener('click', openOperator);
+  $('#btnNews').addEventListener('click', openNews);
   $('#btnActivity').addEventListener('click', openActivity);
   $('#btnSync').addEventListener('click', () => pull(true));
   $('#btnImport').addEventListener('click', () => $('#fileCsv').click());
@@ -897,7 +949,10 @@
   window.addEventListener('online', flushSoon);
   window.addEventListener('beforeunload', () => store(LS.rec, records));
   { let ch = false; records.forEach(r => { if (applyFixed(r)) { r.updated = now(); if (!queue.up.includes(r.id)) queue.up.push(r.id); ch = true; } }); if (ch) { saveRecords(); saveQueue(); } }
-  render();
+  render(); paintOp(); paintNews();
+  checkVersion(); setInterval(checkVersion, 2 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  if (!cfg.operator) openOperator();
   baseLoad();
   if (configured()) pull(false);
 })();

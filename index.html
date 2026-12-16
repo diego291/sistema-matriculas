@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matrícula · SIGES + Pacamara</title>
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=202612161511">
 </head>
 <body>
+<div id="updateBar" class="updatebar" hidden></div>
 <header class="top">
   <div class="brand">
     <strong>Matrícula</strong>
@@ -14,6 +15,8 @@
   </div>
   <div class="top-actions">
     <span id="syncStatus" class="pill pill-off" title="Estado de la hoja de Google">Solo local</span>
+    <button id="btnOperator" class="btn ghost" title="Quién está digitando (clic para cambiar)">👤 <span id="opName">Elegir</span></button>
+    <button id="btnNews" class="btn ghost" title="Qué hay de nuevo en el sistema">Novedades <span id="newsBadge" class="badge-n" hidden>nuevo</span></button>
     <button id="btnActivity" class="btn ghost" title="Ver los últimos cambios del equipo">Actividad <span id="actBadge" class="badge-n" hidden></span></button>
     <button id="btnSync" class="btn ghost" title="Traer y enviar cambios">Sincronizar</button>
     <button id="btnImport" class="btn ghost">Importar CSV</button>
@@ -33,9 +36,10 @@
 <input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
 <div id="toast" class="toast" hidden></div>
 
-<script src="js/schema.js"></script>
-<script src="js/config.js"></script>
-<script src="js/cascade.js"></script>
-<script src="js/app.js"></script>
+<script src="js/schema.js?v=202612161511"></script>
+<script src="js/config.js?v=202612161511"></script>
+<script src="js/cascade.js?v=202612161511"></script>
+<script src="js/changelog.js?v=202612161511"></script>
+<script src="js/app.js?v=202612161511"></script>
 </body>
 </html>

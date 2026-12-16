@@ -1,0 +1,21 @@
+/* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
+window.APP_VERSION = '202612161511';
+window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Aviso de nueva versión y Novedades', items: [
+    'Cuando hay una versión nueva del sistema aparece un aviso arriba con el botón «Recargar ahora».',
+    'Nuevo botón «Novedades» con lo que se ha ido agregando.',
+    'Se elige quién digita desde una lista; se puede agregar más personas y queda para todo el equipo.',
+    'La sincronización ya no sube la pantalla ni borra lo que estás escribiendo.'] },
+  { fecha: '16/12/2026', titulo: 'Base de Pacamara, bloque de matrícula y nuevo ingreso rápido', items: [
+    'Buscas a un alumno por apellido o NIE y lo matriculas con todos sus datos ya cargados.',
+    'Bloque de matrícula: eliges grado y sección una vez y todos los que matricules entran ahí.',
+    '«+ Nuevo ingreso» solo pide lo básico; el resto se carga directo en SIGES y Pacamara.',
+    'La verificación contra el expediente físico quedó al final de la ficha.'] },
+  { fecha: '16/12/2026', titulo: 'Orden alfabético, filtros y marcas de matrícula', items: [
+    'Lista ordenada por apellido y nombre.',
+    'Filtros múltiples de ciclo, grado y sección, con buscador y conteo.',
+    'Marcas SIGES y Pacamara en cada alumno, y filtros por estar en uno, ambos o ninguno.'] },
+  { fecha: '16/12/2026', titulo: 'Verificación contra expediente físico y actividad', items: [
+    'Botón «Verificar» por alumno, hoja de verificación para imprimir y avance por grado.',
+    'Botón «Actividad» con los últimos cambios del equipo.'] },
+];
