@@ -1,6 +1,10 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612171355';
+window.APP_VERSION = '202612171406';
 window.APP_CHANGELOG = [
+  { fecha: '17/12/2026', titulo: 'Panel de datos faltantes bajo cada alumno', items: [
+    'Al tocar a un alumno en la lista se despliega, justo debajo, un panel solo con los campos obligatorios que le faltan, ordenados por Datos de ingreso, Estudiante y Responsable. Lo que escribes se guarda solo y el «Faltan N datos» baja en vivo.',
+    'Atajos: «Usar el del estudiante / responsable» en teléfono y correo (el correo institucional no se copia), «Copiar del responsable / estudiante» en domicilio y «Usar el bloque» en los datos de ingreso.',
+    '«Guardar y siguiente alumno» (o Ctrl+Enter) pasa al siguiente. Para abrir la ficha completa usa el botón «Abrir ficha».'] },
   { fecha: '17/12/2026', titulo: 'Lista en filas de dos líneas', items: [
     'La lista ya no se sale de la pantalla: cada alumno ocupa dos líneas (nombre, NIE, grado, sección y responsable) y a la derecha van los estados de SIGES, Pacamara, datos y expediente.',
     'Los botones visibles son «Abrir ficha» y «Verificar». Cargar, Duplicar y Borrar están en el menú de los tres puntos (⋯).'] },

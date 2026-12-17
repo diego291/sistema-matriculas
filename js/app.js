@@ -480,7 +480,7 @@
       const e = errorOf(c, data[c.key]);
       err.textContent = e; wrap.classList.toggle('invalid', !!e);
       wrap.classList.remove('missing');
-      if (casc) cascadeFrom(c.key, data, wrap.parentNode);
+      if (casc) cascadeFrom(c.key, data, (wrap.closest && wrap.closest('[data-casc-root]')) || wrap.parentNode);
       after && after(c, wrap);
     };
     input.addEventListener(c.kind === 'list' || c.kind === 'date' || casc ? 'change' : 'input', commit);
@@ -541,6 +541,7 @@
   function renderSoft() {
     if (ui.view === 'form') { refreshStatus(); paintBadge(); return; }
     const y = window.scrollY, ae = document.activeElement;
+    if (ae && ae.closest && ae.closest('.xrow')) { refreshStatus(); paintBadge(); return; }   // escribiendo en el panel de un alumno: no repintar la lista
     const isSearch = ae && ae.matches && ae.matches('input[type=search]:not(.ms-q)'); const pos = isSearch ? ae.selectionStart : 0;
     render(); window.scrollTo(0, y);
     if (isSearch) { const q = $('input[type=search]'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
@@ -911,13 +912,71 @@
       const close = e => { if (e && e.type === 'click' && m.contains(e.target)) return; if (e && e.type === 'keydown' && e.key !== 'Escape') return; m.remove(); document.removeEventListener('click', close, true); document.removeEventListener('keydown', close, true); window.removeEventListener('scroll', close, true); };
       setTimeout(() => { document.addEventListener('click', close, true); document.addEventListener('keydown', close, true); window.addEventListener('scroll', close, true); });
     }
-    const mkTable = (list) => h('table', { class: 'lst' },
-      h('colgroup', {}, h('col', {}), h('col', { style: 'width:300px' }), h('col', { style: 'width:220px' })),
-      h('thead', {}, h('tr', {}, ['Estudiante', 'Estado', ''].map(t => h('th', {}, t)))),
-      h('tbody', {}, list.slice(0, ui.limit).map(r => {
+    // ----- panel que se despliega al tocar al alumno: solo los obligatorios que le faltan -----
+    const ADDR_PAIRS = [['Zona', 'Zona'], ['Departamento residencia', 'Departamento'], ['Municipio residencia', 'Municipio'], ['Distrito', 'Distrito'], ['Cantón', 'Cantón'], ['Caserío', 'Caserío'], ['Tipo calle', 'Tipo calle'], ['Dirección', 'Dirección']];
+    function shortcutFor(d, k) {
+      const have = x => trim(d[x]);
+      const mk = (label, run) => ({ label, run });
+      if (k === 'Resp - Teléfono 1' && have('Est - Teléfono 1')) return mk('Usar el del estudiante', () => { d[k] = d['Est - Teléfono 1']; });
+      if (k === 'Est - Teléfono 1' && have('Resp - Teléfono 1')) return mk('Usar el del responsable', () => { d[k] = d['Resp - Teléfono 1']; });
+      const mail = x => have(x) && !/@clases\.edu\.sv$/i.test(trim(d[x]));
+      if (k === 'Resp - Correo electrónico' && mail('Est - Correo electrónico')) return mk('Usar el del estudiante', () => { d[k] = trim(d['Est - Correo electrónico']).toLowerCase(); });
+      if (k === 'Est - Correo electrónico' && mail('Resp - Correo electrónico')) return mk('Usar el del responsable', () => { d[k] = trim(d['Resp - Correo electrónico']).toLowerCase(); });
+      const i = ADDR_PAIRS.findIndex(([e, r]) => k === 'Est - ' + e || k === 'Resp - ' + r);
+      if (i >= 0) {
+        const toEst = k.startsWith('Est'), src = toEst ? 'Resp - ' + ADDR_PAIRS[i][1] : 'Est - ' + ADDR_PAIRS[i][0];
+        if (have(src)) return mk(toEst ? 'Copiar del responsable' : 'Copiar del estudiante', () => { ADDR_PAIRS.forEach(([e, r]) => { const from = toEst ? 'Resp - ' + r : 'Est - ' + e, to = toEst ? 'Est - ' + e : 'Resp - ' + r; if (have(from) && !have(to)) d[to] = d[from]; }); });
+      }
+      const bl = blockData();
+      if (k.startsWith('Ingreso - ') && trim(bl[k])) return mk('Usar el bloque', () => { Object.keys(bl).forEach(x => { if (x.startsWith('Ingreso - ') && trim(bl[x]) && !have(x)) d[x] = bl[x]; }); });
+      return null;
+    }
+    const FLUSH = new Map();
+    function xTr(r, list, tr, reopen) {
+      const d = r.data, miss = missingOf(r);
+      let keys = [...new Set(miss.map(m => m.key))];
+      if (window.CASCADE) {   // grado y sección dependen de nivel, ciclo, modalidad y atención: si alguno está vacío se muestra también
+        const first = Math.min(...keys.map(k => CASCADE.ORDER.indexOf(k)).filter(i => i >= 0), 99);
+        if (first < 99) CASCADE.ORDER.slice(0, first).forEach(k => { if (!trim(d[k]) && !keys.includes(k)) keys.push(k); });
+        keys.sort((x, y) => { const a = CASCADE.ORDER.indexOf(x), b = CASCADE.ORDER.indexOf(y); return (a < 0 || b < 0) ? 0 : a - b; });
+      }
+      keys = keys.filter(k => BYKEY[k] && !FIXED[k]);
+      const td = h('td', { colspan: 3 }), row = h('tr', { class: 'xrow' }, td); row._id = r.id;
+      const title = h('b', {}), wraps = {};
+      const paintTitle = () => { const n = missingOf(r).length; title.textContent = n ? `Faltan ${n} datos obligatorios` : '✔ Datos completos'; };
+      const saveNow = () => { clearTimeout(FLUSH.get(r.id)); if (FLUSH.has(r.id)) { FLUSH.delete(r.id); touch(r); const nt = rowTr(r, list); const cur = tbodyOf(row).querySelector(`tr.row[data-id="${r.id}"]`); if (cur) { nt.classList.add('sel'); cur.replaceWith(nt); } paintTitle(); } };
+      const after = c => { if (wraps[c.key]) wraps[c.key].classList.toggle('done', !!trim(d[c.key])); clearTimeout(FLUSH.get(r.id)); FLUSH.set(r.id, setTimeout(saveNow, 600)); };
+      const next = () => {
+        saveNow(); const i = list.findIndex(x => x.id === r.id), n = list[i + 1]; ui.exp = n ? n.id : null; const y = window.scrollY; render();
+        const el = n && document.querySelector(`tr.row[data-id="${n.id}"]`); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); else window.scrollTo(0, y);
+      };
+      const GROUPS = [['Datos de ingreso', k => k.startsWith('Ingreso')], ['Estudiante', k => k.startsWith('Est')], ['Responsable', k => k.startsWith('Resp')], ['Matrícula', () => true]];
+      const used = new Set(), blocks = [];
+      GROUPS.forEach(([t, f]) => {
+        const ks = keys.filter(k => !used.has(k) && f(k)); ks.forEach(k => used.add(k)); if (!ks.length) return;
+        const grid = h('div', { class: 'xgrid', 'data-casc-root': '' });
+        ks.forEach(k => {
+          const w = h('div', { class: 'xf' }); wraps[k] = w;
+          w.append(field(BYKEY[k], d, after));
+          const sc = shortcutFor(d, k);
+          if (sc) w.append(h('button', { type: 'button', class: 'linkbtn xs', onclick: e => { e.stopPropagation(); sc.run(); clearTimeout(FLUSH.get(r.id)); FLUSH.set(r.id, 1); saveNow(); const nx = xTr(r, list, tr); row.replaceWith(nx); const f = nx.querySelector('input,select'); if (f) f.focus(); } }, sc.label));
+          if (trim(d[k])) w.classList.add('done');
+          grid.append(w);
+        });
+        blocks.push(h('div', { class: 'xg' }, h('div', { class: 'xt' }, t), grid));
+      });
+      paintTitle();
+      td.append(h('div', { class: 'xp', onclick: e => e.stopPropagation(), onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); next(); } } },
+        h('div', { class: 'xh' }, title, h('span', { class: 'note' }, ' · se guardan solos al escribir'), h('span', { class: 'sp' }), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { saveNow(); ui.exp = null; row.remove(); tr.classList.remove('sel'); } }, 'Cerrar ▲')),
+        blocks.length ? blocks : h('div', { class: 'note' }, 'Este alumno no tiene campos obligatorios pendientes.'),
+        h('div', { class: 'xa' }, h('button', { type: 'button', class: 'btn', onclick: next }, 'Guardar y siguiente alumno →'), h('button', { type: 'button', class: 'btn ghost', onclick: () => { saveNow(); openRec(r.id); } }, 'Abrir ficha completa'), h('span', { class: 'sp' }), h('span', { class: 'note' }, 'Tab pasa al siguiente campo · Ctrl+Enter guarda y baja al siguiente'))));
+      return row;
+    }
+    const tbodyOf = el => el.closest('tbody');
+    function rowTr(r, list) {
         const d = r.data, miss = missingOf(r), ver = isVerified(d), fal = docsMissing(d).length, nie = trim(d['Est - NIE']);
         const sub = [nie ? nie : 'Sin NIE', trim(d['Ingreso - Grado']) || null, trim(d['Ingreso - Sección']) || trim(d['Ingreso - Sección actual (referencia)']) || null, trim(d['Resp - Primer nombre']) ? 'Resp.: ' + fullName(d, 'Resp') : null].filter(Boolean).join(' · ');
-        return h('tr', { class: 'row', onclick: () => openRec(r.id) },
+        const tr = h('tr', { class: 'row', 'data-id': r.id, onclick: () => toggleX(tr, r, list) },
           h('td', { class: 'c1' },
             h('div', { class: 'nm' }, listName(d), d[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null, dupNie.has(nie) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'NIE repetido') : null),
             h('div', { class: 'sub' }, sub)),
@@ -934,7 +993,21 @@
             h('button', { class: 'btn small', title: 'Abrir la ficha completa del alumno', onclick: e => { e.stopPropagation(); openRec(r.id); } }, 'Abrir ficha'),
             ver ? null : h('button', { class: 'btn ghost small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar'),
             h('button', { class: 'btn ghost small', title: 'Cargar, duplicar o borrar', 'aria-label': 'Más acciones', onclick: e => rowMenu(e, r) }, '⋯')));
-      })));
+      return tr;
+    }
+    function toggleX(tr, r, list) {
+      const was = tr.nextElementSibling && tr.nextElementSibling.classList.contains('xrow') && tr.nextElementSibling._id === r.id;
+      document.querySelectorAll('tr.xrow').forEach(x => { x.remove(); }); document.querySelectorAll('tr.row.sel').forEach(x => x.classList.remove('sel'));
+      if (was) { ui.exp = null; return; }
+      ui.exp = r.id; tr.classList.add('sel'); const x = xTr(r, list, tr); tr.after(x);
+      const f = x.querySelector('input,select'); if (f) f.focus({ preventScroll: true });
+      x.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    const mkTable = (list) => {
+      const shown = list.slice(0, ui.limit), body = h('tbody', {});
+      shown.forEach(r => { const tr = rowTr(r, shown); body.append(tr); if (ui.exp === r.id) { tr.classList.add('sel'); body.append(xTr(r, shown, tr)); } });
+      return h('table', { class: 'lst' }, h('colgroup', {}, h('col', {}), h('col', { style: 'width:300px' }), h('col', { style: 'width:220px' })), h('thead', {}, h('tr', {}, ['Estudiante', 'Estado', ''].map(t => h('th', {}, t)))), body);
+    };
 
     // ---------- checklist de documentos: casillas directo en la lista ----------
     const DSHORT = ['Partida', 'DUI resp.', 'Foto', 'Certificado', 'Conducta', 'NIE'];
@@ -1486,7 +1559,7 @@
       const keys = i.keys.filter(k => BYKEY[k] && !used.has(k) && !FIXED[k]);
       keys.slice(0, 8).forEach(k => used.add(k));
       const quien = k => k.startsWith('Resp') ? 'Responsable' : k.startsWith('Est') ? 'Estudiante' : k.startsWith('Ingreso') ? 'Datos de ingreso' : 'Matrícula';
-      const grid = keys.length ? h('div', { class: 'grid rv-grid' }, keys.slice(0, 8).map(k => h('div', { class: 'rv-fw' }, h('small', { class: 'rv-who' }, quien(k)), field(BYKEY[k], d, () => { pend.add(x.rec.id); clearTimeout(timers.get(x.rec.id)); timers.set(x.rec.id, setTimeout(() => flushRec(x.rec), 900)); })))) : null;
+      const grid = keys.length ? h('div', { class: 'grid rv-grid', 'data-casc-root': '' }, keys.slice(0, 8).map(k => h('div', { class: 'rv-fw' }, h('small', { class: 'rv-who' }, quien(k)), field(BYKEY[k], d, () => { pend.add(x.rec.id); clearTimeout(timers.get(x.rec.id)); timers.set(x.rec.id, setTimeout(() => flushRec(x.rec), 900)); })))) : null;
       return h('div', { class: 'rv-i sev-' + i.sev }, msg, grid, keys.length > 8 ? h('div', { class: 'note' }, 'y ' + (keys.length - 8) + ' más: abre la ficha.') : null);
     }
     function rowEl(x) {

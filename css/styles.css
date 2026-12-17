@@ -342,3 +342,19 @@ table.lst td.actions .btn{margin-left:4px}
 .rmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:7px;font:inherit;cursor:pointer;color:#1c2433}
 .rmenu button:hover{background:#f1f4fa}
 .rmenu button.danger{color:#b42318}
+
+/* Panel desplegable bajo el alumno */
+tr.row.sel{background:#eaf1fd}
+tr.xrow td{padding:0;background:#f4f7fd;border-bottom:1px solid #dbe3f2}
+.xp{border-left:4px solid var(--brand,#1f4e9c);padding:14px 18px 16px;cursor:default}
+.xh{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.xt{font-size:12px;font-weight:700;color:var(--brand,#1f4e9c);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+.xg{margin-bottom:12px}
+.xgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 14px}
+.xf .field{margin:0}
+.xf.done input,.xf.done select{border-color:#7fc79b;background:#f2fbf5}
+.xf .linkbtn.xs{font-size:12px;margin-top:3px;padding:0}
+.xa{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.xh .sp,.xa .sp{flex:1}
+.xf .field .hint{display:none}
+.xf .field .hint.err,.xf .field .err{display:block}
