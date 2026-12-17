@@ -1,6 +1,10 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612162243';
+window.APP_VERSION = '202612170133';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Revisión antes de exportar', items: [
+    '«Revisar y exportar» muestra, antes de descargar, quién tiene errores o pendientes: campos obligatorios y formatos, correos con mayúsculas o mal escritos (clase.edu.sv, gmial.com…), correos de relleno (asd@gmail.com), correo que no coincide con el NIE, teléfonos raros, NIE o nombres repetidos, edad que no calza con el grado y documentos pendientes.',
+    'Cada problema se corrige ahí mismo: botón «Corregir» donde hay arreglo seguro, o el campo para escribirlo. «Corregir automáticamente» arregla todos los correos de una vez.',
+    'Se puede descargar todo o solo los que no tienen errores. Los ya matriculados en SIGES no se revisan (el script los omite), salvo que lo marques.'] },
   { fecha: '16/12/2026', titulo: 'Correos siempre en minúsculas', items: [
     'Al escribir un correo se pasa a minúsculas (SIGES lo rechaza con mayúsculas) y los datos para el script también salen en minúsculas.'] },
   { fecha: '16/12/2026', titulo: 'Campos de SIGES al día', items: [

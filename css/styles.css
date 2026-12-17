@@ -309,3 +309,20 @@ details.acc>summary .pill2{flex:none}
 .field.nonie .req{display:none}
 .field.nonie>label::after{content:'No aplica: aún no tiene NIE';margin-left:8px;font-size:11px;font-weight:600;color:#1b6b3a;background:#e3f5ea;border-radius:999px;padding:1px 8px}
 .field.nonie input{background:#f3f5f9;border-color:#dfe4ee}
+
+/* Revisión antes de exportar */
+.modal-card.wide{max-width:1040px}
+.rv-list{margin-top:10px;display:grid;gap:10px}
+.rv-row{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.rv-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.rv-head .btn{margin-left:auto}
+.rv-i{border-left:4px solid #ccd3df;padding:4px 0 4px 10px;margin:6px 0}
+.rv-i.sev-error{border-color:#d64545}
+.rv-i.sev-aviso{border-color:#e0a526}
+.rv-i.sev-pend{border-color:#7a8aa6}
+.rv-msg{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+.rv-grid{margin-top:6px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.rv-chk{display:flex;gap:6px;align-items:center;margin:0}
+.rv-chk input{width:auto}
+.rv-who{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.rv-fw .field{margin:0}

@@ -399,7 +399,7 @@
 
   // ---------- modal ----------
   function openModal(title, body) { $('#modalTitle').textContent = title; const b = $('#modalBody'); b.replaceChildren(body); $('#modal').hidden = false; }
-  function closeModal() { $('#modal').hidden = true; }
+  function closeModal() { $('#modal').hidden = true; $('.modal-card').classList.remove('wide'); }
   $('#modalClose').addEventListener('click', closeModal);
   $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
@@ -1420,9 +1420,12 @@
 
   // ---------- CSV ----------
   const csvCell = v => { v = v == null ? '' : String(v); return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  function exportCsv() {
+  function exportSource() {
     const F = ui.f, filtered = F.ciclo.size || F.grado.size || F.sec.size || ui.status || ui.search;
-    const src = filtered && ui.visible && ui.view === 'list' ? ui.visible : records;
+    return filtered && ui.visible && ui.view === 'list' ? ui.visible : records;
+  }
+  function exportCsv(list, nota) {
+    const src = list || exportSource();
     if (!src.length) return toast('No hay registros para exportar.');
     const head = ['Nº', ...COLS.map(c => c.key)];
     const lines = [head.map(csvCell).join(',')];
@@ -1430,7 +1433,102 @@
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `matricula_${new Date().toISOString().slice(0, 10)}.csv` });
     document.body.append(a); a.click(); a.remove();
-    toast(`Exportados ${src.length} registros${src === records ? '' : ' (solo el filtro actual)'}.`);
+    toast(`Exportados ${src.length} registros${nota || (src === records ? '' : ' (solo el filtro actual)')}.`);
+  }
+
+  // ---------- revisión antes de exportar ----------
+  const enTrabajo = d => !['Base Pacamara', 'Config', ''].includes(trim(d[V.origen]));   // la base de Pacamara sin tocar no se revisa
+  const RV = { sev: new Set(['error', 'aviso']), tipo: '', sg: false, shown: 40, q: '' };
+  const SEV_ICON = { error: '⛔', aviso: '⚠️', pend: '📄' };
+  function reviewBase() {
+    const nieCount = new Map(), nameCount = new Map();
+    records.forEach(r => {
+      if (!enTrabajo(r.data)) return;
+      const n = trim(r.data['Est - NIE']); if (n) nieCount.set(n, (nieCount.get(n) || 0) + 1);
+      const k = REVIEW.nameKey(r.data); if (k) nameCount.set(k, (nameCount.get(k) || 0) + 1);
+    });
+    return { nieCount, nameCount, mailOf };
+  }
+  const reviewOf = (rec, base) => REVIEW.check(rec.data, Object.assign({ missing: missingOf(rec), docs: { verified: isVerified(rec.data), missing: docsMissing(rec.data) } }, base));
+  function openReview() {
+    const src = exportSource();
+    if (!src.length) return toast('No hay registros para exportar.');
+    let base = reviewBase(), all = [];
+    const norm = s => trim(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const compute = () => { base = reviewBase(); all = src.filter(r => enTrabajo(r.data)).map(r => ({ rec: r, sg: inSiges(r.data), issues: reviewOf(r, base) })); };
+    const shownIssues = x => x.issues.filter(i => RV.sev.has(i.sev) && (!RV.tipo || i.t === RV.tipo));
+    // Primero lo puntual (correos mal escritos, duplicados…), luego los que casi están completos, al final los que les falta mucho.
+    const rank = x => { const v = shownIssues(x), o = v.find(i => i.t === 'obl'); return (v.some(i => i.sev === 'error' && i.t !== 'obl') ? 0 : v.some(i => i.sev === 'error') ? 1000 : 5000) + (o ? o.keys.length : 0); };
+    const rowsNow = () => all.filter(x => (RV.sg || !x.sg) && shownIssues(x).length && (!RV.q || norm(listName(x.rec.data) + ' ' + (x.rec.data['Est - NIE'] || '')).includes(norm(RV.q))))
+      .sort((a, b) => rank(a) - rank(b) || listName(a.rec.data).localeCompare(listName(b.rec.data), 'es'));
+    const pend = new Set(), timers = new Map();
+    const flushRec = rec => { if (pend.has(rec.id)) { pend.delete(rec.id); clearTimeout(timers.get(rec.id)); touch(rec); } };
+    const head = h('div', {}), chipsEl = h('div', { class: 'chips' }), listEl = h('div', { class: 'rv-list' }), foot = h('div', { class: 'form-actions' });
+
+    function issueEl(x, i, used) {
+      const d = x.rec.data;
+      const msg = h('div', { class: 'rv-msg' }, h('span', {}, SEV_ICON[i.sev] + ' ' + i.msg));
+      if (i.fix) msg.append(h('button', { class: 'btn small', title: 'Aplicar este cambio', onclick: () => { d[i.fix.key] = i.fix.value; touch(x.rec); recheck(x); } }, 'Corregir → ' + i.fix.value));
+      const keys = i.keys.filter(k => BYKEY[k] && !used.has(k) && !FIXED[k]);
+      keys.slice(0, 8).forEach(k => used.add(k));
+      const quien = k => k.startsWith('Resp') ? 'Responsable' : k.startsWith('Est') ? 'Estudiante' : k.startsWith('Ingreso') ? 'Datos de ingreso' : 'Matrícula';
+      const grid = keys.length ? h('div', { class: 'grid rv-grid' }, keys.slice(0, 8).map(k => h('div', { class: 'rv-fw' }, h('small', { class: 'rv-who' }, quien(k)), field(BYKEY[k], d, () => { pend.add(x.rec.id); clearTimeout(timers.get(x.rec.id)); timers.set(x.rec.id, setTimeout(() => flushRec(x.rec), 900)); })))) : null;
+      return h('div', { class: 'rv-i sev-' + i.sev }, msg, grid, keys.length > 8 ? h('div', { class: 'note' }, 'y ' + (keys.length - 8) + ' más: abre la ficha.') : null);
+    }
+    function rowEl(x) {
+      const d = x.rec.data, used = new Set();
+      const row = h('div', { class: 'rv-row' },
+        h('div', { class: 'rv-head' }, h('b', {}, listName(d)), h('span', { class: 'note' }, [secOf(d), d['Est - NIE'] && 'NIE ' + d['Est - NIE']].filter(Boolean).join(' · ')),
+          x.sg ? h('span', { class: 'pill pill-ok' }, 'ya en SIGES') : null,
+          h('button', { class: 'btn ghost small', onclick: () => { flushRec(x.rec); closeModal(); openRec(x.rec.id); } }, 'Abrir ficha')),
+        shownIssues(x).map(i => issueEl(x, i, used)));
+      row.addEventListener('focusout', () => setTimeout(() => { if (row.isConnected && !row.contains(document.activeElement)) { flushRec(x.rec); recheck(x, row); } }, 200));
+      return row;
+    }
+    function recheck(x, row) {
+      x.issues = reviewOf(x.rec, base);
+      const cur = row || [...listEl.children].find(el => el._x === x);
+      const was = cur && cur.isConnected;
+      if (!shownIssues(x).length || (!RV.sg && x.sg)) { if (was) cur.remove(); }
+      else if (was) { const n = rowEl(x); n._x = x; cur.replaceWith(n); }
+      paintHead();
+    }
+    function paintHead() {
+      const work = all, sgN = work.filter(x => x.sg).length, todo = work.filter(x => !x.sg);
+      const withErr = todo.filter(x => x.issues.some(i => i.sev === 'error')).length, withAv = todo.filter(x => !x.issues.some(i => i.sev === 'error') && x.issues.some(i => i.sev === 'aviso')).length;
+      head.replaceChildren(h('p', { class: 'note' }, `${work.length} registros en trabajo · ${sgN} ya en SIGES (el script los omite) · de los ${todo.length} por cargar: `,
+        h('b', {}, `${todo.length - withErr - withAv} sin problemas`), `, ${withErr} con errores, ${withAv} solo con avisos.`),
+        h('p', { class: 'note' }, 'Se revisan solo los registros que ya están en trabajo; la base de Pacamara sin tocar no entra.'));
+      const counts = {}; all.filter(x => RV.sg || !x.sg).forEach(x => { new Set(x.issues.map(i => i.t)).forEach(t => { counts[t] = (counts[t] || 0) + 1; }); });
+      chipsEl.replaceChildren(
+        ...[['error', 'Errores'], ['aviso', 'Avisos'], ['pend', 'Documentos']].map(([k, l]) => h('button', { class: 'chip' + (RV.sev.has(k) ? ' on' : ''), onclick: () => { RV.sev.has(k) ? RV.sev.delete(k) : RV.sev.add(k); RV.shown = 40; paintAll(); } }, SEV_ICON[k] + ' ' + l)),
+        h('span', { class: 'note', style: 'align-self:center;margin:0 4px' }, '|'),
+        ...Object.entries(REVIEW.TYPES).filter(([t, m]) => RV.sev.has(m.sev) && counts[t]).map(([t, m]) => h('button', { class: 'chip' + (RV.tipo === t ? ' on' : ''), onclick: () => { RV.tipo = RV.tipo === t ? '' : t; RV.shown = 40; paintAll(); } }, `${m.label} (${counts[t]})`)));
+      const fixable = all.filter(x => RV.sg || !x.sg).flatMap(x => shownIssues(x).filter(i => i.fix).map(i => ({ x, i })));
+      const okList = src.filter(r => enTrabajo(r.data)).filter(r => { const x = all.find(y => y.rec === r); return x && (x.sg || !x.issues.some(i => i.sev === 'error')); });
+      foot.replaceChildren(
+        h('button', { class: 'btn', disabled: !fixable.length, title: 'Pone en minúsculas los correos, arregla dominios mal escritos y completa el correo del estudiante con su NIE', onclick: () => {
+          const recs = new Map(); fixable.forEach(({ x, i }) => recs.set(x.rec.id, x));
+          if (!confirm(`Se corregirán ${fixable.length} datos en ${recs.size} alumnos (correos). Queda el registro de cambios en cada ficha. ¿Continuar?`)) return;
+          fixable.forEach(({ x, i }) => { x.rec.data[i.fix.key] = i.fix.value; });
+          recs.forEach(x => touch(x.rec)); compute(); RV.shown = 40; paintAll(); toast(`Corregidos ${fixable.length} datos en ${recs.size} alumnos.`);
+        } }, `Corregir automáticamente (${fixable.length})`),
+        h('button', { class: 'btn ghost', onclick: () => { all.forEach(x => flushRec(x.rec)); compute(); paintAll(); } }, 'Revisar de nuevo'),
+        h('button', { class: 'btn ghost', onclick: () => { closeModal(); exportCsv(src); } }, `Descargar CSV (${src.length})`),
+        h('button', { class: 'btn ghost', title: 'Deja fuera a los que todavía tienen errores', onclick: () => { closeModal(); exportCsv(okList, ' (solo los que no tienen errores)'); } }, `Descargar solo sin errores (${okList.length})`),
+        h('label', { class: 'note rv-chk' }, h('input', { type: 'checkbox', checked: RV.sg, onchange: e => { RV.sg = e.target.checked; RV.shown = 40; paintAll(); } }), 'Incluir los ya matriculados en SIGES'));
+    }
+    function paintList() {
+      const rows = rowsNow();
+      listEl.replaceChildren(...rows.slice(0, RV.shown).map(x => { const el = rowEl(x); el._x = x; return el; }),
+        !rows.length ? h('div', { class: 'banner' }, all.length ? '✅ Nada que corregir con estos filtros.' : 'No hay registros en trabajo en lo que vas a exportar.') : null,
+        rows.length > RV.shown ? h('button', { class: 'btn ghost', onclick: () => { RV.shown += 40; paintList(); } }, `Mostrar más (${rows.length - RV.shown} alumnos restantes)`) : null);
+    }
+    const paintAll = () => { paintHead(); paintList(); };
+    const search = h('input', { type: 'search', placeholder: 'Buscar por nombre o NIE…', value: RV.q, oninput: debounce(e => { RV.q = e.target.value; RV.shown = 40; paintList(); }, 250) });
+    compute();
+    openModal('Revisión antes de exportar', h('div', {}, head, chipsEl, h('div', { style: 'margin:8px 0' }, search), foot, listEl));
+    $('.modal-card').classList.add('wide'); paintAll();
   }
   function parseCsv(text) {
     text = text.replace(/^﻿/, '');
@@ -1506,7 +1604,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.openMs) { ui.openMs = ''; document.querySelectorAll('.ms[open]').forEach(d => { d.open = false; }); } });
   // ---------- arranque ----------
   $('#btnConfig').addEventListener('click', openConfig);
-  $('#btnExport').addEventListener('click', exportCsv);
+  $('#btnExport').addEventListener('click', openReview);
   $('#btnOperator').addEventListener('click', openOperator);
   $('#btnNews').addEventListener('click', openNews);
   $('#btnActivity').addEventListener('click', openActivity);
