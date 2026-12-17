@@ -65,7 +65,7 @@
     setTimeout(() => toast('Código de acceso guardado en este navegador.'), 300);
   })();
   let queue = Object.assign({ up: [], del: [] }, load(LS.q, {}));
-  const ui = { status: '', autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', f: { ciclo: new Set(), grado: new Set(), sec: new Set() }, openMs: '' };
+  const ui = { status: '', autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', f: { ciclo: new Set(), grado: new Set(), sec: new Set() }, openMs: '', solo: load('matricula.solo.v1', true) };
   const saveRecords = debounce(() => store(LS.rec, records), 250);
   const saveQueue = () => store(LS.q, queue);
   const saveCfg = () => store(LS.cfg, cfg);
@@ -831,6 +831,7 @@
     const q = ui.search.toLowerCase();
     const rows = records.filter(r => {
       if (!pass(r.data)) return false;
+      if (ui.solo && missingOf(r).length) return false;   // modo «solo completados»: los incompletos no se muestran
       if (ui.status === 'obs' && !trim(r.data[OBS])) return false;
       if (ui.status === 'ok' && missingOf(r).length) return false;
       if (ui.status === 'falta' && !missingOf(r).length) return false;
@@ -854,6 +855,9 @@
       return [fullName(r.data), r.data['Est - NIE'], r.data['Resp - DUI'], fullName(r.data, 'Resp'), r.data[OBS]].join(' ').toLowerCase().includes(q);
     }).sort(byName);
 
+    const nOcultos = ui.solo ? records.filter(r => enTrabajo(r.data) && missingOf(r).length).length : 0;
+    const soloBtn = h('button', { class: 'btn small' + (ui.solo ? '' : ' ghost'), title: ui.solo ? 'Ahora solo ves a los alumnos con todos los datos obligatorios llenos (también en «Revisar y exportar» y al descargar el CSV). Toca para ver a todos.' : 'Ver solo a los alumnos con todos los datos obligatorios llenos', onclick: () => { ui.solo = !ui.solo; ui.gOk = null; store('matricula.solo.v1', ui.solo); render(); } },
+      ui.solo ? `✔ Solo completados (${nOcultos} ocultos)` : 'Ver solo completados');
     const search = h('input', { type: 'search', placeholder: 'Buscar nombre, NIE o DUI…', value: ui.search });
     let searchT = null;
     search.addEventListener('input', () => { ui.search = search.value; clearTimeout(searchT); searchT = setTimeout(() => { const pos = search.selectionStart; render(); const s = $('input[type=search]'); s.focus(); s.setSelectionRange(pos, pos); }, 220); });
@@ -1115,7 +1119,7 @@
       return det;
     };
     const pendRows = ui.listMode === 'docs' ? [] : rows.filter(r => missingOf(r).length), okRows = ui.listMode === 'docs' ? [] : rows.filter(r => !missingOf(r).length);
-    const table = ui.listMode === 'docs' ? docsTable(rows) : h('div', { class: 'grps' }, group('gPend', 'Pendientes de completar', 'pend', pendRows, true), group('gOk', 'Completados', 'ok', okRows, false));
+    const table = ui.listMode === 'docs' ? docsTable(rows) : h('div', { class: 'grps' }, ui.solo ? null : group('gPend', 'Pendientes de completar', 'pend', pendRows, true), group('gOk', 'Completados', 'ok', okRows, !!ui.solo));
 
     let nVer = 0, nVerSg = 0, nDocs = 0, nFalta = 0, nNuevo = 0, nOk = 0, nObs = 0, nAmb = 0, nNin = 0;
     for (const r of records) {
@@ -1129,7 +1133,7 @@
     return h('div', {},
       h('div', { class: 'kpis' }, kpi(total, 'Estudiantes', ''), kpi(nVerSg, 'Ya en SIGES: verificar documentos', 'vpend_sg', 'ok'), kpi(nDocs, 'Con documentos faltantes', 'dfalta', 'warn'), kpi(nFalta, 'Por cargar en SIGES o Pacamara', 'm_falta', 'warn'), kpi(nNuevo, 'Nuevos ingresos', 'nuevo')),
       more, cargaPanel(), avance(),
-      h('div', { class: 'fbar' }, search, cicSel, graSel, secSel, estSel, clr, h('span', { class: 'fcount' }, `${rows.length} de ${total} estudiantes · expedientes revisados ${rows.filter(r => isVerified(r.data)).length} de ${rows.length}`)),
+      h('div', { class: 'fbar' }, search, cicSel, graSel, secSel, estSel, soloBtn, clr, h('span', { class: 'fcount' }, `${rows.length} de ${total} estudiantes · expedientes revisados ${rows.filter(r => isVerified(r.data)).length} de ${rows.length}`)),
       chipsRow,
       h('div', { class: 'toolbar' },
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
@@ -1584,7 +1588,8 @@
   const csvCell = v => { v = v == null ? '' : String(v); return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   function exportSource() {
     const F = ui.f, filtered = F.ciclo.size || F.grado.size || F.sec.size || ui.status || ui.search;
-    return filtered && ui.visible && ui.view === 'list' ? ui.visible : records;
+    const src = filtered && ui.visible && ui.view === 'list' ? ui.visible : records;
+    return ui.solo ? src.filter(r => !missingOf(r).length) : src;
   }
   function exportCsv(list, nota) {
     const src = list || exportSource();

@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612172047';
+window.APP_VERSION = '202612172103';
 window.APP_CHANGELOG = [
+  { fecha: '17/12/2026', titulo: 'Modo «Solo completados»', items: [
+    'Ahora la lista, «Revisar y exportar» y la descarga del CSV muestran únicamente a los alumnos con todos los datos obligatorios llenos. Los incompletos quedan ocultos para que te enfoques en matricular a los que sí tienes.',
+    'El botón «✔ Solo completados» junto a los filtros indica cuántos hay ocultos y, si lo tocas, vuelves a ver a todos. Se recuerda en tu navegador.'] },
   { fecha: '17/12/2026', titulo: 'Departamento y municipio del responsable: SAN SALVADOR a los que ya estaban completos', items: [
     'Al abrir la página se rellena, una sola vez, SAN SALVADOR / SAN SALVADOR en los alumnos a los que solo les faltaba ese dato. Los demás no se tocan.'] },
   { fecha: '17/12/2026', titulo: 'Departamento y municipio de nacimiento del responsable', items: [
