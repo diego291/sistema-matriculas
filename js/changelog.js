@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612171749';
+window.APP_VERSION = '202612171954';
 window.APP_CHANGELOG = [
+  { fecha: '17/12/2026', titulo: 'Departamento y municipio de nacimiento del responsable', items: [
+    'SIGES los pide como obligatorios en el responsable: ahora la app los marca con asterisco y cuentan en «Faltan N datos», en el panel de cada alumno y en «Revisar y exportar». Los alumnos que ya estaban completos y no los tienen pasan a pendientes; los que ya marcaste como cargados siguen contando como cargados.'] },
   { fecha: '17/12/2026', titulo: 'Marcar como cargados en ambos sistemas', items: [
     'Botón «✔ Marcar cargados» en la lista: marca en SIGES y Pacamara, con tu nombre y la fecha, a los alumnos con datos completos del último CSV que descargaste. Los incompletos no se tocan. También se puede elegir por sección.',
     'Nuevo panel «Cargados en SIGES y Pacamara por sección»: cada sección cambia de color. Verde cuando todos sus alumnos completos ya están cargados, amarillo si faltan, gris si no hay ninguno. Al tocar una sección filtra la lista.'] },

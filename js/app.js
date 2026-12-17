@@ -939,11 +939,11 @@
       const done = n => { closeModal(); render(); toast(`Marcados ${n} alumnos como cargados en SIGES y Pacamara.`, 5000); };
       const paint = () => {
         const gs = cargaGroups().filter(e => e.pend.length), last = load('matricula.lastexp.v1', null);
-        const lastRecs = last ? last.ids.map(id => byId.get(id)).filter(Boolean) : [];
-        const lastPend = lastRecs.filter(r => enTrabajo(r.data) && !missingOf(r).length && !bothLoaded(r.data));
+        const lastRecs = last ? last.ids.map(id => byId.get(id)).filter(Boolean) : [], okSet = last && last.ok ? new Set(last.ok) : null;
+        const lastPend = lastRecs.filter(r => enTrabajo(r.data) && (okSet ? okSet.has(r.id) : !missingOf(r).length) && !bothLoaded(r.data));   // los que iban completos cuando lo descargaste
         const when = last ? new Date(last.at).toLocaleString('es-SV', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
         const box1 = h('div', { class: 'cg-box' }, h('b', {}, 'Último CSV que descargaste'),
-          last ? h('p', { class: 'note' }, `${when} · ${lastRecs.length} alumnos en el archivo, de ellos ${lastPend.length} con datos completos y sin marcar. Los que estaban incompletos no se tocan.`) : h('p', { class: 'note' }, 'Todavía no has descargado un CSV desde este navegador.'),
+          last ? h('p', { class: 'note' }, `${when} · ${lastRecs.length} alumnos en el archivo, de ellos ${lastPend.length} iban completos y sin marcar. Los que iban incompletos no se tocan.`) : h('p', { class: 'note' }, 'Todavía no has descargado un CSV desde este navegador.'),
           h('button', { class: 'btn', disabled: !lastPend.length, onclick: () => { if (marcarCargados(lastPend)) done(lastPend.length); } }, `✔ Marcar esos ${lastPend.length} como cargados en SIGES y Pacamara`));
         const rows = gs.map(e => { const k = e.g + '\u0001' + e.s, cb = h('input', { type: 'checkbox' }); cb.checked = pick.has(k); cb.addEventListener('change', () => { cb.checked ? pick.add(k) : pick.delete(k); paint(); });
           return h('label', { class: 'cg-row' }, cb, h('span', {}, `${e.g} · ${e.s}`), h('em', {}, `${e.pend.length} completos sin marcar`)); });
@@ -1576,7 +1576,7 @@
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `matricula_${new Date().toISOString().slice(0, 10)}.csv` });
     document.body.append(a); a.click(); a.remove();
-    store('matricula.lastexp.v1', { at: new Date().toISOString(), ids: src.map(r => r.id) });
+    store('matricula.lastexp.v1', { at: new Date().toISOString(), ids: src.map(r => r.id), ok: src.filter(r => !missingOf(r).length).map(r => r.id) });   // ok = los que iban completos al descargar
     toast(`Exportados ${src.length} registros${nota || (src === records ? '' : ' (solo el filtro actual)')}.`);
   }
 
