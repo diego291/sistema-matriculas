@@ -1,5 +1,5 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612172103';
+window.APP_VERSION = '202612172105';
 window.APP_CHANGELOG = [
   { fecha: '17/12/2026', titulo: 'Modo «Solo completados»', items: [
     'Ahora la lista, «Revisar y exportar» y la descarga del CSV muestran únicamente a los alumnos con todos los datos obligatorios llenos. Los incompletos quedan ocultos para que te enfoques en matricular a los que sí tienes.',
