@@ -368,3 +368,6 @@ tr.xrow td{padding:0;background:#f4f7fd;border-bottom:1px solid #dbe3f2}
 .cg-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
 .cg-row{display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:13px}.cg-row em{margin-left:auto;font-style:normal;color:var(--muted)}
 .cg-box .btn{margin-top:8px}
+
+.tag.otra{background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe}
+.btn.otra-on{background:#f3e8ff;color:#6b21a8;border-color:#d8b4fe}

@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612172105';
+window.APP_VERSION = '202612172202';
 window.APP_CHANGELOG = [
+  { fecha: '17/12/2026', titulo: 'Marca «Matrícula abierta en otra escuela»', items: [
+    'Cada alumno tiene el botón «🏫 Otra escuela» en la lista y en la ficha. Al marcarlo aparece una etiqueta morada en su fila y queda guardado quién y cuándo lo marcó; al tocarlo de nuevo se quita.',
+    'En el filtro «Estado» hay una opción nueva para ver solo a los alumnos con matrícula abierta en otra escuela.'] },
   { fecha: '17/12/2026', titulo: 'Modo «Solo completados»', items: [
     'Ahora la lista, «Revisar y exportar» y la descarga del CSV muestran únicamente a los alumnos con todos los datos obligatorios llenos. Los incompletos quedan ocultos para que te enfoques en matricular a los que sí tienes.',
     'El botón «✔ Solo completados» junto a los filtros indica cuántos hay ocultos y, si lo tocas, vuelves a ver a todos. Se recuerda en tu navegador.'] },

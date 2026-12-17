@@ -2130,6 +2130,20 @@ window.SCHEMA = {
    "upper": false
   },
   {
+   "key": "Matrícula - Otra escuela",
+   "label": "Matrícula abierta en otra escuela",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "text",
+   "catalog": null,
+   "note": "Fecha y quién marcó que el alumno tiene matrícula abierta en otra escuela (se llena con el botón).",
+   "example": "",
+   "upper": false
+  },
+  {
    "key": "Matrícula - Cargado SIGES",
    "label": "Cargado SIGES",
    "group": "Interno · Observaciones",

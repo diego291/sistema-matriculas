@@ -184,6 +184,7 @@
   }
   const chgTime = iso => { const t = new Date(iso); if (isNaN(t)) return ''; const hm = t.toLocaleTimeString('es-SV', { hour: '2-digit', minute: '2-digit', hour12: false }); return t.toDateString() === new Date().toDateString() ? 'hoy ' + hm : t.toLocaleDateString('es-SV', { day: '2-digit', month: '2-digit' }) + ' ' + hm; };
   const CARG = { siges: 'Matrícula - Cargado SIGES', pac: 'Matrícula - Cargado Pacamara' };
+  const OTRA = 'Matrícula - Otra escuela';   // fecha · quién marcó que el alumno tiene matrícula abierta en otra escuela
   const inSiges = d => d[V.siges] === 'Matrícula abierta en SIGES' || !!trim(d[CARG.siges]);
   const inPaca = d => !!trim(d[CARG.pac]);   // matriculado en Pacamara = marcado como cargado (la sección actual de 2026 no cuenta)
   // ---------- base de consulta (alumnos de Pacamara que aún no se matriculan) ----------
@@ -651,6 +652,13 @@
     cfg.seenAt = Date.now(); saveCfg(); paintBadge();
   }
   const parseDate = f => { const m = trim(f).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
+  /** Marca / quita «matrícula abierta en otra escuela» (queda fecha y quién). */
+  function toggleOtra(rec) {
+    const d = rec.data, on = trim(d[OTRA]);
+    if (!on) { const who = operator(); if (!who) return false; d[OTRA] = `${today()} · ${who}`; } else d[OTRA] = '';
+    touch(rec); toast(on ? 'Se quitó la marca de otra escuela.' : '🏫 Marcado: matrícula abierta en otra escuela.'); return true;
+  }
+
   function setVerified(rec, estado) {
     const who = operator(); if (!who) return false;
     rec.data[V.docs] = estado; rec.data[V.fecha] = today(); rec.data[V.por] = who; touch(rec); return true;
@@ -849,6 +857,7 @@
       if (ui.status === 'm_sg' && !(inSiges(r.data) && !inPaca(r.data))) return false;
       if (ui.status === 'm_pa' && !(inPaca(r.data) && !inSiges(r.data))) return false;
       if (ui.status === 'm_no' && (inSiges(r.data) || inPaca(r.data))) return false;
+      if (ui.status === 'otra' && !trim(r.data[OTRA])) return false;
       if (ui.status === 'nuevo' && r.data[V.tipo] !== 'Nuevo ingreso') return false;
       if (ui.status === 'dup' && !dupNie.has(trim(r.data['Est - NIE']))) return false;
       if (!q) return true;
@@ -883,7 +892,7 @@
       return det;
     };
     const cicSel = multi('ciclo', 'Ciclo', ciclos), graSel = multi('grado', 'Grado', grados), secSel = multi('sec', 'Sección', secs);
-    const STATES = [['', 'Todos los estados'], ['vpend_sg', 'Matriculados en SIGES: documentos por verificar'], ['vpend', 'Físico: por verificar (todos)'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['m_falta', 'Falta en SIGES o en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Completados (obligatorios llenos)']];
+    const STATES = [['', 'Todos los estados'], ['vpend_sg', 'Matriculados en SIGES: documentos por verificar'], ['vpend', 'Físico: por verificar (todos)'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['m_falta', 'Falta en SIGES o en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['otra', 'Matrícula abierta en otra escuela'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Completados (obligatorios llenos)']];
     const stName = v => (STATES.find(x => x[0] === v) || [])[1] || '';
     const estSel = (() => {
       const det = h('details', { class: 'ms' + (ui.status ? ' on' : '') }); det.open = ui.openMs === 'estado';
@@ -1066,9 +1075,11 @@
               miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length} datos`) : h('span', { class: 'tag ok', title: 'Todos los campos obligatorios de SIGES y Pacamara están llenos' }, '✔ Datos completos'),
               ver ? h('span', { class: 'tag ' + (d[V.docs] === DOCS_OK ? 'ok' : 'bad'), title: `${d[V.docs]}\n${d[V.fecha] || ''} ${d[V.por] || ''}` }, d[V.docs] === DOCS_OK ? '✔ Expediente completo' : '✔ Expediente con faltantes') : h('span', { class: 'tag sin', title: 'Todavía no se ha revisado el expediente físico de este alumno. No significa que falten documentos.' }, 'Sin revisar'),
               fal ? h('span', { class: 'tag bad', title: docsMissing(d).join('\n') }, `Faltan ${fal} documentos`) : null,
+              trim(d[OTRA]) ? h('span', { class: 'tag otra', title: 'Matrícula abierta en otra escuela\nMarcado: ' + trim(d[OTRA]) }, '🏫 Matrícula abierta en otra escuela') : null,
               trim(d[OBS]) ? h('span', { class: 'tag bad', title: trim(d[OBS]) }, '📝 Observaciones') : null)),
           h('td', { class: 'actions' },
             h('button', { class: 'btn small', title: 'Abrir la ficha completa del alumno', onclick: e => { e.stopPropagation(); openRec(r.id); } }, 'Abrir ficha'),
+            h('button', { class: 'btn small' + (trim(d[OTRA]) ? ' otra-on' : ' ghost'), title: trim(d[OTRA]) ? 'Marcado como matrícula abierta en otra escuela (' + trim(d[OTRA]) + '). Toca para quitar la marca.' : 'Marcar que este alumno tiene matrícula abierta en otra escuela', onclick: e => { e.stopPropagation(); if (toggleOtra(r)) render(); } }, trim(d[OTRA]) ? '🏫 Otra escuela ✔' : '🏫 Otra escuela'),
             ver ? null : h('button', { class: 'btn ghost small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar'),
             h('button', { class: 'btn ghost small', title: 'Cargar, duplicar o borrar', 'aria-label': 'Más acciones', onclick: e => rowMenu(e, r) }, '⋯')));
       return tr;
@@ -1084,7 +1095,7 @@
     const mkTable = (list) => {
       const shown = list.slice(0, ui.limit), body = h('tbody', {});
       shown.forEach(r => { const tr = rowTr(r, shown); body.append(tr); if (ui.exp === r.id) { tr.classList.add('sel'); body.append(xTr(r, shown, tr)); } });
-      return h('table', { class: 'lst' }, h('colgroup', {}, h('col', {}), h('col', { style: 'width:300px' }), h('col', { style: 'width:220px' })), h('thead', {}, h('tr', {}, ['Estudiante', 'Estado', ''].map(t => h('th', {}, t)))), body);
+      return h('table', { class: 'lst' }, h('colgroup', {}, h('col', {}), h('col', { style: 'width:300px' }), h('col', { style: 'width:360px' })), h('thead', {}, h('tr', {}, ['Estudiante', 'Estado', ''].map(t => h('th', {}, t)))), body);
     };
 
     // ---------- checklist de documentos: casillas directo en la lista ----------
@@ -1414,6 +1425,7 @@
       const det = h('details', { class: 'valmore' }, h('summary', {}, 'Más detalles (tipo de ingreso, origen, estado SIGES…)'), h('div', { class: 'valgrid' }));
       const fillDet = () => det.querySelector('.valgrid').replaceChildren(...[V.tipo, V.origen, V.siges, V.docs, V.fecha, V.por].map(k => field(BYKEY[k], d, () => { touch(rec); savedEl.textContent = 'Guardado'; paint(); })));
       const save = () => { touch(rec); savedEl.textContent = 'Guardado'; paint(); };
+      const otraBtn = () => { const on = trim(d[OTRA]); return h('button', { class: 'btn' + (on ? ' otra-on' : ' ghost'), type: 'button', title: on ? 'Marcado: ' + on + '. Toca para quitar la marca.' : 'Marcar que tiene matrícula abierta en otra escuela', onclick: () => { if (toggleOtra(rec)) { savedEl.textContent = 'Guardado'; paint(); } } }, on ? '🏫 Otra escuela ✔' : '🏫 Otra escuela'); };
       const cargaBtn = (mark, name) => { const on = trim(d[mark]); return h('button', { class: 'btn' + (on ? '' : ' ghost'), type: 'button', title: on || '', onclick: () => { const who = operator(); if (!who) return; d[mark] = on ? '' : `${today()} · ${who}`; save(); if (!on && trim(d[CARG.siges]) && trim(d[CARG.pac])) finishToList('✔ Matrícula completada: ' + (listName(d) || 'alumno') + '. Cargado en SIGES y Pacamara.'); } }, on ? `✔ Cargado en ${name}` : `Marcar cargado en ${name}`); };
       function paint() {
         const body = [];
@@ -1421,7 +1433,7 @@
           const dm = docsMissing(d), dp = docsPending(d);
           body.push(h('h3', {}, 'Nuevo ingreso · seguimiento'),
             h('div', { class: 'valrow' }, h('span', {}, 'Documentos'), dm.length ? h('span', { class: 'pill2 bad' }, 'Faltan: ' + dm.join(', ')) : dp ? h('span', { class: 'pill2 warn' }, dp + ' sin revisar') : h('span', { class: 'pill2 ok' }, 'Completos')),
-            h('div', { class: 'valbtns' }, cargaBtn(CARG.siges, 'SIGES'), cargaBtn(CARG.pac, 'Pacamara'),
+            h('div', { class: 'valbtns' }, cargaBtn(CARG.siges, 'SIGES'), cargaBtn(CARG.pac, 'Pacamara'), otraBtn(),
               h('button', { class: 'btn ghost', type: 'button', onclick: () => openLoader(rec) }, '📋 Ver datos para cargar')),
             h('div', { class: 'hint' }, 'Sus datos se cargan directo en SIGES y Pacamara; aquí solo llevas el control de documentos y de la carga.'));
         } else {
@@ -1432,7 +1444,7 @@
           body.push(h('h3', {}, 'Verificación contra expediente'),
             h('div', { class: 'valrow' }, h('span', {}, 'Estado'),
               ok || falta ? h('span', { class: 'pill2 ' + (ok ? 'ok' : 'warn') }, `${ok ? 'Verificado completo' : 'Verificado con faltantes'} · ${d[V.fecha] || ''} · ${d[V.por] || ''}`) : h('span', { class: 'pill2 warn' }, 'Pendiente de verificar')),
-            h('div', { class: 'valbtns' }, mark(DOCS_OK), mark(DOCS_FALTA),
+            h('div', { class: 'valbtns' }, mark(DOCS_OK), mark(DOCS_FALTA), otraBtn(),
               ok || falta ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { d[V.docs] = 'Pendiente'; d[V.fecha] = ''; d[V.por] = ''; save(); } }, 'Quitar verificación') : null),
             h('div', { class: 'hint' }, 'Compara lo digital con el expediente. Lo que falte, márcalo arriba en Documentos. Al verificar se guarda tu nombre y la fecha.'));
         }
