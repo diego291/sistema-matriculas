@@ -899,29 +899,41 @@
       det.open = !!ui.avOpen; det.addEventListener('toggle', () => { ui.avOpen = det.open; });
       return det;
     }
-    const mkTable = (list) => h('table', {},
-      h('thead', {}, h('tr', {}, ['Estudiante', 'NIE', 'Ciclo', 'Grado', 'Sección', 'Responsable', 'Datos', 'Matriculado en', 'Físico', 'Documentos', 'Observaciones', ''].map(t => h('th', {}, t)))),
+    function rowMenu(ev, r) {
+      ev.stopPropagation(); const had = document.querySelector('.rmenu'); document.querySelectorAll('.rmenu').forEach(m => m.remove()); if (had && had._for === r.id) return;
+      const rc = ev.currentTarget.getBoundingClientRect();
+      const m = h('div', { class: 'rmenu' },
+        h('button', { onclick: () => { m.remove(); openLoader(r); } }, 'Cargar a SIGES / Pacamara'),
+        h('button', { onclick: () => { m.remove(); dupRec(r.id); } }, 'Duplicar (mismo responsable y domicilio)'),
+        h('button', { class: 'danger', onclick: () => { m.remove(); delRec(r.id); } }, 'Borrar'));
+      m._for = r.id; document.body.append(m);
+      m.style.top = Math.min(rc.bottom + 4, window.innerHeight - m.offsetHeight - 8) + 'px'; m.style.left = Math.max(8, rc.right - m.offsetWidth) + 'px';
+      const close = e => { if (e && e.type === 'click' && m.contains(e.target)) return; if (e && e.type === 'keydown' && e.key !== 'Escape') return; m.remove(); document.removeEventListener('click', close, true); document.removeEventListener('keydown', close, true); window.removeEventListener('scroll', close, true); };
+      setTimeout(() => { document.addEventListener('click', close, true); document.addEventListener('keydown', close, true); window.addEventListener('scroll', close, true); });
+    }
+    const mkTable = (list) => h('table', { class: 'lst' },
+      h('colgroup', {}, h('col', {}), h('col', { style: 'width:300px' }), h('col', { style: 'width:220px' })),
+      h('thead', {}, h('tr', {}, ['Estudiante', 'Estado', ''].map(t => h('th', {}, t)))),
       h('tbody', {}, list.slice(0, ui.limit).map(r => {
-        const miss = missingOf(r);
+        const d = r.data, miss = missingOf(r), ver = isVerified(d), fal = docsMissing(d).length, nie = trim(d['Est - NIE']);
+        const sub = [nie ? nie : 'Sin NIE', trim(d['Ingreso - Grado']) || null, trim(d['Ingreso - Sección']) || trim(d['Ingreso - Sección actual (referencia)']) || null, trim(d['Resp - Primer nombre']) ? 'Resp.: ' + fullName(d, 'Resp') : null].filter(Boolean).join(' · ');
         return h('tr', { class: 'row', onclick: () => openRec(r.id) },
-          h('td', {}, listName(r.data), r.data[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null), h('td', {}, r.data['Est - NIE'] || '—', dupNie.has(trim(r.data['Est - NIE'])) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'Repetido') : null), h('td', {}, trim(r.data['Ingreso - Ciclo']) || '—'), h('td', {}, trim(r.data['Ingreso - Grado']) || '—'), h('td', {}, trim(r.data['Ingreso - Sección']) || trim(r.data['Ingreso - Sección actual (referencia)']) || '—'),
-          h('td', {}, trim(r.data['Resp - Primer nombre']) ? fullName(r.data, 'Resp') : '—'),
-          h('td', {}, miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length}`) : h('span', { class: 'tag ok', title: 'Todos los campos obligatorios de SIGES y Pacamara están llenos' }, '✔ Completado')),
-          h('td', { class: 'mat' },
-            h('span', { class: 'pill ' + (inSiges(r.data) ? 'on' : 'off'), title: inSiges(r.data) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, 'SIGES'),
-            h('span', { class: 'pill ' + (inPaca(r.data) ? 'on' : 'off'), title: inPaca(r.data) ? 'Matrícula 2027 cargada en Pacamara' : 'Aún sin matricular en Pacamara' + (trim(r.data['Ingreso - Sección actual (referencia)']) ? ' (su sección actual: ' + r.data['Ingreso - Sección actual (referencia)'] + ')' : '') }, 'Pacamara')),
-          h('td', {}, isVerified(r.data)
-            ? h('span', { class: 'tag ' + (r.data[V.docs] === DOCS_OK ? 'ok' : 'bad'), title: `${r.data[V.docs]}\n${r.data[V.fecha] || ''} ${r.data[V.por] || ''}` }, r.data[V.docs] === DOCS_OK ? '✔ Completo' : '✔ Faltantes')
-            : h('span', { class: 'fis' }, h('span', { class: 'tag sin', title: 'Todavía no se ha revisado el expediente físico de este alumno. No significa que falten documentos.' }, 'Sin revisar'), ' ',
-              h('button', { class: 'btn ghost small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar'))),
-          h('td', {}, docsMissing(r.data).length ? h('span', { class: 'tag bad', title: docsMissing(r.data).join('\n') }, `Faltan ${docsMissing(r.data).length}`) : docsPending(r.data) ? h('span', { class: 'muted', title: 'Sin revisar: ' + docsPending(r.data) }, '—') : h('span', { class: 'tag ok' }, '✔')),
-          h('td', { title: trim(r.data[OBS]) }, trim(r.data[OBS]) ? h('span', { class: 'tag bad' }, '📝 ' + (trim(r.data[OBS]).split('\n')[0].slice(0, 34) + (trim(r.data[OBS]).length > 34 ? '…' : ''))) : '—'),
+          h('td', { class: 'c1' },
+            h('div', { class: 'nm' }, listName(d), d[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null, dupNie.has(nie) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'NIE repetido') : null),
+            h('div', { class: 'sub' }, sub)),
+          h('td', { class: 'est' },
+            h('div', { class: 'mat' },
+              h('span', { class: 'pill ' + (inSiges(d) ? 'on' : 'off'), title: inSiges(d) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, 'SIGES'),
+              h('span', { class: 'pill ' + (inPaca(d) ? 'on' : 'off'), title: inPaca(d) ? 'Matrícula 2027 cargada en Pacamara' : 'Aún sin matricular en Pacamara' + (trim(d['Ingreso - Sección actual (referencia)']) ? ' (su sección actual: ' + d['Ingreso - Sección actual (referencia)'] + ')' : '') }, 'Pacamara')),
+            h('div', { class: 'l2' },
+              miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length} datos`) : h('span', { class: 'tag ok', title: 'Todos los campos obligatorios de SIGES y Pacamara están llenos' }, '✔ Datos completos'),
+              ver ? h('span', { class: 'tag ' + (d[V.docs] === DOCS_OK ? 'ok' : 'bad'), title: `${d[V.docs]}\n${d[V.fecha] || ''} ${d[V.por] || ''}` }, d[V.docs] === DOCS_OK ? '✔ Expediente completo' : '✔ Expediente con faltantes') : h('span', { class: 'tag sin', title: 'Todavía no se ha revisado el expediente físico de este alumno. No significa que falten documentos.' }, 'Sin revisar'),
+              fal ? h('span', { class: 'tag bad', title: docsMissing(d).join('\n') }, `Faltan ${fal} documentos`) : null,
+              trim(d[OBS]) ? h('span', { class: 'tag bad', title: trim(d[OBS]) }, '📝 Observaciones') : null)),
           h('td', { class: 'actions' },
-            h('button', { class: 'btn small', title: 'Ver los datos en el orden que piden SIGES y Pacamara, con botón copiar', onclick: e => { e.stopPropagation(); openLoader(r); } }, 'Cargar'),
-            ' ',
-            h('button', { class: 'btn ghost small', title: 'Duplicar (mismo responsable y domicilio)', onclick: e => { e.stopPropagation(); dupRec(r.id); } }, 'Duplicar'),
-            ' ',
-            h('button', { class: 'btn danger small', onclick: e => { e.stopPropagation(); delRec(r.id); } }, 'Borrar')));
+            h('button', { class: 'btn small', title: 'Abrir la ficha completa del alumno', onclick: e => { e.stopPropagation(); openRec(r.id); } }, 'Abrir ficha'),
+            ver ? null : h('button', { class: 'btn ghost small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar'),
+            h('button', { class: 'btn ghost small', title: 'Cargar, duplicar o borrar', 'aria-label': 'Más acciones', onclick: e => rowMenu(e, r) }, '⋯')));
       })));
 
     // ---------- checklist de documentos: casillas directo en la lista ----------

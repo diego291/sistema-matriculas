@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612171343';
+window.APP_VERSION = '202612171355';
 window.APP_CHANGELOG = [
+  { fecha: '17/12/2026', titulo: 'Lista en filas de dos líneas', items: [
+    'La lista ya no se sale de la pantalla: cada alumno ocupa dos líneas (nombre, NIE, grado, sección y responsable) y a la derecha van los estados de SIGES, Pacamara, datos y expediente.',
+    'Los botones visibles son «Abrir ficha» y «Verificar». Cargar, Duplicar y Borrar están en el menú de los tres puntos (⋯).'] },
   { fecha: '17/12/2026', titulo: 'Expedientes: «Sin revisar» y contador de revisados', items: [
     'En la columna Físico, el alumno cuyo expediente aún no se revisa muestra «Sin revisar» en gris (no quiere decir que falten documentos) junto al botón Verificar.',
     'Arriba de la lista aparece «expedientes revisados N de M» según el filtro: por ejemplo, de un grado y sección.'] },

@@ -328,3 +328,17 @@ details.acc>summary .pill2{flex:none}
 .rv-fw .field{margin:0}
 .tag.sin{background:#eef1f6;color:#5b6678;border:1px solid #d5dbe6}
 .fis{white-space:nowrap}
+
+/* Lista en filas de dos líneas (sin mover la pantalla a los lados) */
+table.lst{table-layout:fixed}
+table.lst td{vertical-align:middle}
+table.lst .nm{font-weight:600}
+table.lst .nm .tag{margin-left:6px}
+table.lst .sub{color:var(--muted,#5b6678);font-size:12.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.lst .l2{margin-top:5px;display:flex;gap:4px;flex-wrap:wrap}
+table.lst td.actions{white-space:nowrap;text-align:right}
+table.lst td.actions .btn{margin-left:4px}
+.rmenu{position:fixed;z-index:80;background:#fff;border:1px solid var(--line,#dde2ec);border-radius:10px;box-shadow:0 8px 24px rgba(16,24,40,.16);padding:4px;min-width:250px}
+.rmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:7px;font:inherit;cursor:pointer;color:#1c2433}
+.rmenu button:hover{background:#f1f4fa}
+.rmenu button.danger{color:#b42318}
