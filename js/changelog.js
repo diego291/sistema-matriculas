@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612170133';
+window.APP_VERSION = '202612170144';
 window.APP_CHANGELOG = [
+  { fecha: '16/12/2026', titulo: 'Indicadores: verificar a los matriculados, cargar a los demás', items: [
+    '«Ya en SIGES: verificar documentos» cuenta solo a los alumnos que ya aparecen en SIGES y todavía no tienen la revisión de documentos físicos; al pulsarlo filtra la lista.',
+    '«Por cargar en SIGES o Pacamara» es el grupo que falta matricular. En «Estado» hay un filtro nuevo con los matriculados por verificar, y en «Más indicadores» queda también el total sin verificar.'] },
   { fecha: '16/12/2026', titulo: 'Revisión antes de exportar', items: [
     '«Revisar y exportar» muestra, antes de descargar, quién tiene errores o pendientes: campos obligatorios y formatos, correos con mayúsculas o mal escritos (clase.edu.sv, gmial.com…), correos de relleno (asd@gmail.com), correo que no coincide con el NIE, teléfonos raros, NIE o nombres repetidos, edad que no calza con el grado y documentos pendientes.',
     'Cada problema se corrige ahí mismo: botón «Corregir» donde hay arreglo seguro, o el campo para escribirlo. «Corregir automáticamente» arregla todos los correos de una vez.',

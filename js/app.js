@@ -820,6 +820,7 @@
       if (ui.status === 'dfalta' && !docsMissing(r.data).length) return false;
       if (ui.status === 'dsin' && !docsPending(r.data)) return false;
       if (ui.status === 'vpend' && isVerified(r.data)) return false;
+      if (ui.status === 'vpend_sg' && (!inSiges(r.data) || isVerified(r.data))) return false;
       if (ui.status === 'vok' && r.data[V.docs] !== DOCS_OK) return false;
       if (ui.status === 'vfalta' && r.data[V.docs] !== DOCS_FALTA) return false;
       if (ui.status === 'm_amb' && !(inSiges(r.data) && inPaca(r.data))) return false;
@@ -858,7 +859,7 @@
       return det;
     };
     const cicSel = multi('ciclo', 'Ciclo', ciclos), graSel = multi('grado', 'Grado', grados), secSel = multi('sec', 'Sección', secs);
-    const STATES = [['', 'Todos los estados'], ['vpend', 'Físico: por verificar'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['m_falta', 'Falta en SIGES o en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Completados (obligatorios llenos)']];
+    const STATES = [['', 'Todos los estados'], ['vpend_sg', 'Matriculados en SIGES: documentos por verificar'], ['vpend', 'Físico: por verificar (todos)'], ['c_sg', 'Falta marcar cargado en SIGES'], ['c_pa', 'Falta marcar cargado en Pacamara'], ['m_falta', 'Falta en SIGES o en Pacamara'], ['dfalta', 'Documentos: con faltantes'], ['dsin', 'Documentos: sin revisar'], ['vok', 'Físico: verificados completos'], ['vfalta', 'Físico: verificados con faltantes'], ['m_amb', 'Matriculados en SIGES y Pacamara'], ['m_alg', 'Matriculados en alguno de los dos'], ['m_sg', 'Solo en SIGES'], ['m_pa', 'Solo en Pacamara'], ['m_no', 'En ninguno de los dos'], ['nuevo', 'Nuevos ingresos'], ['dup', 'NIE repetido'], ['obs', 'Con observaciones'], ['falta', 'Con datos faltantes'], ['ok', 'Completados (obligatorios llenos)']];
     const stName = v => (STATES.find(x => x[0] === v) || [])[1] || '';
     const estSel = (() => {
       const det = h('details', { class: 'ms' + (ui.status ? ' on' : '') }); det.open = ui.openMs === 'estado';
@@ -956,17 +957,17 @@
     const pendRows = ui.listMode === 'docs' ? [] : rows.filter(r => missingOf(r).length), okRows = ui.listMode === 'docs' ? [] : rows.filter(r => !missingOf(r).length);
     const table = ui.listMode === 'docs' ? docsTable(rows) : h('div', { class: 'grps' }, group('gPend', 'Pendientes de completar', 'pend', pendRows, true), group('gOk', 'Completados', 'ok', okRows, false));
 
-    let nVer = 0, nDocs = 0, nFalta = 0, nNuevo = 0, nOk = 0, nObs = 0, nAmb = 0, nNin = 0;
+    let nVer = 0, nVerSg = 0, nDocs = 0, nFalta = 0, nNuevo = 0, nOk = 0, nObs = 0, nAmb = 0, nNin = 0;
     for (const r of records) {
       const d = r.data, a = inSiges(d), p = inPaca(d);
-      if (!isVerified(d)) nVer++; if (docsMissing(d).length) nDocs++; if (!(a && p)) nFalta++; if (d[V.tipo] === 'Nuevo ingreso') nNuevo++;
+      if (!isVerified(d)) { nVer++; if (a) nVerSg++; } if (docsMissing(d).length) nDocs++; if (!(a && p)) nFalta++; if (d[V.tipo] === 'Nuevo ingreso') nNuevo++;
       if (!missingOf(r).length) nOk++; if (trim(d[OBS])) nObs++; if (a && p) nAmb++; if (!a && !p) nNin++;
     }
     const kpi = (n, t, st, cls) => h('button', { type: 'button', class: 'kpi' + (cls ? ' ' + cls : '') + (st && ui.status === st ? ' on' : ''), title: st ? 'Filtrar la lista' : 'Quitar el filtro de estado', onclick: () => { ui.status = ui.status === st ? '' : st; render(); } }, h('b', {}, String(n)), h('span', {}, t));
     const more = h('details', { class: 'avance' }, h('summary', {}, 'Más indicadores'),
-      h('div', { class: 'stats' }, [[nOk, 'Datos completos'], [total - nOk, 'Con datos faltantes'], [nObs, 'Con observaciones'], [total - nVer, 'Verificados en físico'], [nAmb, 'En SIGES y Pacamara'], [nNin, 'En ninguno']].map(([n, t]) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('span', {}, t)))));
+      h('div', { class: 'stats' }, [[nOk, 'Datos completos'], [total - nOk, 'Con datos faltantes'], [nObs, 'Con observaciones'], [nVer, 'Sin verificar en físico (todos)'], [total - nVer, 'Verificados en físico'], [nAmb, 'En SIGES y Pacamara'], [nNin, 'En ninguno']].map(([n, t]) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('span', {}, t)))));
     return h('div', {},
-      h('div', { class: 'kpis' }, kpi(total, 'Estudiantes', ''), kpi(nVer, 'Por verificar en físico', 'vpend', 'ok'), kpi(nDocs, 'Con documentos faltantes', 'dfalta', 'warn'), kpi(nFalta, 'Falta en SIGES o Pacamara', 'm_falta', 'warn'), kpi(nNuevo, 'Nuevos ingresos', 'nuevo')),
+      h('div', { class: 'kpis' }, kpi(total, 'Estudiantes', ''), kpi(nVerSg, 'Ya en SIGES: verificar documentos', 'vpend_sg', 'ok'), kpi(nDocs, 'Con documentos faltantes', 'dfalta', 'warn'), kpi(nFalta, 'Por cargar en SIGES o Pacamara', 'm_falta', 'warn'), kpi(nNuevo, 'Nuevos ingresos', 'nuevo')),
       more, avance(),
       h('div', { class: 'fbar' }, search, cicSel, graSel, secSel, estSel, clr, h('span', { class: 'fcount' }, `${rows.length} de ${total} estudiantes`)),
       chipsRow,
