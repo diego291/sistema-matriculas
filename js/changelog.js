@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612171340';
+window.APP_VERSION = '202612171343';
 window.APP_CHANGELOG = [
+  { fecha: '17/12/2026', titulo: 'Expedientes: «Sin revisar» y contador de revisados', items: [
+    'En la columna Físico, el alumno cuyo expediente aún no se revisa muestra «Sin revisar» en gris (no quiere decir que falten documentos) junto al botón Verificar.',
+    'Arriba de la lista aparece «expedientes revisados N de M» según el filtro: por ejemplo, de un grado y sección.'] },
   { fecha: '17/12/2026', titulo: 'Pacamara solo cuenta si ya está matriculado', items: [
     'El indicador verde de Pacamara ahora sale solo cuando marcas «Cargado en Pacamara». Antes salía verde con solo tener una sección en Pacamara (la de 2026), y los indicadores contaban a todos como matriculados.'] },
   { fecha: '16/12/2026', titulo: 'Indicadores: verificar a los matriculados, cargar a los demás', items: [

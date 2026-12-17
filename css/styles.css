@@ -326,3 +326,5 @@ details.acc>summary .pill2{flex:none}
 .rv-chk input{width:auto}
 .rv-who{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
 .rv-fw .field{margin:0}
+.tag.sin{background:#eef1f6;color:#5b6678;border:1px solid #d5dbe6}
+.fis{white-space:nowrap}

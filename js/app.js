@@ -912,7 +912,8 @@
             h('span', { class: 'pill ' + (inPaca(r.data) ? 'on' : 'off'), title: inPaca(r.data) ? 'Matrícula 2027 cargada en Pacamara' : 'Aún sin matricular en Pacamara' + (trim(r.data['Ingreso - Sección actual (referencia)']) ? ' (su sección actual: ' + r.data['Ingreso - Sección actual (referencia)'] + ')' : '') }, 'Pacamara')),
           h('td', {}, isVerified(r.data)
             ? h('span', { class: 'tag ' + (r.data[V.docs] === DOCS_OK ? 'ok' : 'bad'), title: `${r.data[V.docs]}\n${r.data[V.fecha] || ''} ${r.data[V.por] || ''}` }, r.data[V.docs] === DOCS_OK ? '✔ Completo' : '✔ Faltantes')
-            : h('button', { class: 'btn small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar')),
+            : h('span', { class: 'fis' }, h('span', { class: 'tag sin', title: 'Todavía no se ha revisado el expediente físico de este alumno. No significa que falten documentos.' }, 'Sin revisar'), ' ',
+              h('button', { class: 'btn ghost small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar'))),
           h('td', {}, docsMissing(r.data).length ? h('span', { class: 'tag bad', title: docsMissing(r.data).join('\n') }, `Faltan ${docsMissing(r.data).length}`) : docsPending(r.data) ? h('span', { class: 'muted', title: 'Sin revisar: ' + docsPending(r.data) }, '—') : h('span', { class: 'tag ok' }, '✔')),
           h('td', { title: trim(r.data[OBS]) }, trim(r.data[OBS]) ? h('span', { class: 'tag bad' }, '📝 ' + (trim(r.data[OBS]).split('\n')[0].slice(0, 34) + (trim(r.data[OBS]).length > 34 ? '…' : ''))) : '—'),
           h('td', { class: 'actions' },
@@ -969,7 +970,7 @@
     return h('div', {},
       h('div', { class: 'kpis' }, kpi(total, 'Estudiantes', ''), kpi(nVerSg, 'Ya en SIGES: verificar documentos', 'vpend_sg', 'ok'), kpi(nDocs, 'Con documentos faltantes', 'dfalta', 'warn'), kpi(nFalta, 'Por cargar en SIGES o Pacamara', 'm_falta', 'warn'), kpi(nNuevo, 'Nuevos ingresos', 'nuevo')),
       more, avance(),
-      h('div', { class: 'fbar' }, search, cicSel, graSel, secSel, estSel, clr, h('span', { class: 'fcount' }, `${rows.length} de ${total} estudiantes`)),
+      h('div', { class: 'fbar' }, search, cicSel, graSel, secSel, estSel, clr, h('span', { class: 'fcount' }, `${rows.length} de ${total} estudiantes · expedientes revisados ${rows.filter(r => isVerified(r.data)).length} de ${rows.length}`)),
       chipsRow,
       h('div', { class: 'toolbar' },
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
