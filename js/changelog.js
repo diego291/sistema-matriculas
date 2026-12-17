@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612171406';
+window.APP_VERSION = '202612171749';
 window.APP_CHANGELOG = [
+  { fecha: '17/12/2026', titulo: 'Marcar como cargados en ambos sistemas', items: [
+    'Botón «✔ Marcar cargados» en la lista: marca en SIGES y Pacamara, con tu nombre y la fecha, a los alumnos con datos completos del último CSV que descargaste. Los incompletos no se tocan. También se puede elegir por sección.',
+    'Nuevo panel «Cargados en SIGES y Pacamara por sección»: cada sección cambia de color. Verde cuando todos sus alumnos completos ya están cargados, amarillo si faltan, gris si no hay ninguno. Al tocar una sección filtra la lista.'] },
   { fecha: '17/12/2026', titulo: 'Panel de datos faltantes bajo cada alumno', items: [
     'Al tocar a un alumno en la lista se despliega, justo debajo, un panel solo con los campos obligatorios que le faltan, ordenados por Datos de ingreso, Estudiante y Responsable. Lo que escribes se guarda solo y el «Faltan N datos» baja en vivo.',
     'Atajos: «Usar el del estudiante / responsable» en teléfono y correo (el correo institucional no se copia), «Copiar del responsable / estudiante» en domicilio y «Usar el bloque» en los datos de ingreso.',

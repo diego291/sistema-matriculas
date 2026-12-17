@@ -900,6 +900,61 @@
       det.open = !!ui.avOpen; det.addEventListener('toggle', () => { ui.avOpen = det.open; });
       return det;
     }
+    // ----- carga en ambos sistemas: marcar lo descargado y ver el avance por sección -----
+    const bothLoaded = d => !!(trim(d[CARG.siges]) && trim(d[CARG.pac]));
+    function cargaGroups() {
+      const m = new Map();
+      records.forEach(r => {
+        const d = r.data; if (!enTrabajo(d)) return;
+        const g = gradoOf(d), sc = seccOf(d), k = g + '\u0001' + sc, e = m.get(k) || { g, s: sc, comp: 0, carg: 0, inc: 0, pend: [] };
+        if (bothLoaded(d)) { e.comp++; e.carg++; } else if (!missingOf(r).length) { e.comp++; e.pend.push(r); } else e.inc++;
+        m.set(k, e);
+      });
+      return [...m.values()].sort((a, b) => byGrade(a.g, b.g) || a.s.localeCompare(b.s, 'es'));
+    }
+    function marcarCargados(list) {
+      const who = operator(); if (!who) return false;
+      const st = `${today()} · ${who}`;
+      list.forEach(r => { const d = r.data; if (!trim(d[CARG.siges])) d[CARG.siges] = st; if (!trim(d[CARG.pac])) d[CARG.pac] = st; touch(r); });
+      return true;
+    }
+    const ORD = { Primer: '1°', Segundo: '2°', Tercer: '3°', Cuarto: '4°', Quinto: '5°', Sexto: '6°', Séptimo: '7°', Octavo: '8°', Noveno: '9°' };
+    const shortG = g => g.replace(/^(\S+) Grado$/, (m, o) => (ORD[o] || o) + ' grado').replace(/^(\S+) Año$/, (m, o) => (ORD[o] || o) + ' año').replace('Parvularia ', 'Parv. ');
+    function cargaPanel() {
+      const gs = cargaGroups(), tot = gs.reduce((a, e) => a + e.carg, 0), totc = gs.reduce((a, e) => a + e.comp, 0);
+      const det = h('details', { class: 'avance cargapan' }, h('summary', {}, `Cargados en SIGES y Pacamara por sección · ${tot} de ${totc} completos`),
+        h('div', { class: 'cgrid' }, gs.map(e => {
+          const st = e.comp && e.carg === e.comp ? 'ok' : e.carg ? 'part' : 'none';
+          return h('button', { type: 'button', class: 'ctile ' + st, title: `${e.carg} cargados en ambos de ${e.comp} con datos completos${e.inc ? ' · ' + e.inc + ' aún incompletos' : ''}. Toca para filtrar la lista.`,
+            onclick: () => { F.grado.clear(); F.sec.clear(); F.grado.add(e.g); F.sec.add(e.s); render(); } },
+            h('b', {}, `${shortG(e.g)} ${e.s.split(' - ')[0]}${/Vesp/.test(e.s) ? ' (V)' : ''}`), h('span', {}, st === 'ok' ? `✔ ${e.carg} cargados` : `${e.carg}/${e.comp} cargados`, e.inc ? h('small', {}, ` · ${e.inc} sin completar`) : null));
+        })),
+        h('p', { class: 'note' }, 'Verde: todos los alumnos completos de esa sección ya están cargados en ambos sistemas. Amarillo: faltan por cargar. Gris: todavía ninguno.'));
+      det.open = ui.cgOpen == null ? true : ui.cgOpen; det.addEventListener('toggle', () => { ui.cgOpen = det.open; });
+      return det;
+    }
+    function openCargados() {
+      const body = h('div', {}), pick = new Set();
+      const byId = new Map(records.map(r => [r.id, r]));
+      const done = n => { closeModal(); render(); toast(`Marcados ${n} alumnos como cargados en SIGES y Pacamara.`, 5000); };
+      const paint = () => {
+        const gs = cargaGroups().filter(e => e.pend.length), last = load('matricula.lastexp.v1', null);
+        const lastRecs = last ? last.ids.map(id => byId.get(id)).filter(Boolean) : [];
+        const lastPend = lastRecs.filter(r => enTrabajo(r.data) && !missingOf(r).length && !bothLoaded(r.data));
+        const when = last ? new Date(last.at).toLocaleString('es-SV', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+        const box1 = h('div', { class: 'cg-box' }, h('b', {}, 'Último CSV que descargaste'),
+          last ? h('p', { class: 'note' }, `${when} · ${lastRecs.length} alumnos en el archivo, de ellos ${lastPend.length} con datos completos y sin marcar. Los que estaban incompletos no se tocan.`) : h('p', { class: 'note' }, 'Todavía no has descargado un CSV desde este navegador.'),
+          h('button', { class: 'btn', disabled: !lastPend.length, onclick: () => { if (marcarCargados(lastPend)) done(lastPend.length); } }, `✔ Marcar esos ${lastPend.length} como cargados en SIGES y Pacamara`));
+        const rows = gs.map(e => { const k = e.g + '\u0001' + e.s, cb = h('input', { type: 'checkbox' }); cb.checked = pick.has(k); cb.addEventListener('change', () => { cb.checked ? pick.add(k) : pick.delete(k); paint(); });
+          return h('label', { class: 'cg-row' }, cb, h('span', {}, `${e.g} · ${e.s}`), h('em', {}, `${e.pend.length} completos sin marcar`)); });
+        const sel = gs.filter(e => pick.has(e.g + '\u0001' + e.s)), n = sel.reduce((a, e) => a + e.pend.length, 0);
+        const box2 = h('div', { class: 'cg-box' }, h('b', {}, 'O elegir por sección'), h('p', { class: 'note' }, 'Solo se marcan los alumnos con todos los datos obligatorios llenos.'),
+          rows.length ? rows : h('p', { class: 'note' }, 'No hay alumnos completos pendientes de marcar.'),
+          h('button', { class: 'btn', disabled: !n, onclick: () => { const list = sel.flatMap(e => e.pend); if (marcarCargados(list)) done(list.length); } }, `✔ Marcar ${n} de las secciones elegidas`));
+        body.replaceChildren(h('p', { class: 'note' }, 'Se marca como cargado en SIGES y en Pacamara con tu nombre y la fecha de hoy; las secciones cambian de color en el panel de indicadores. Si te equivocas, quita la marca en «Cargar a SIGES / Pacamara» del alumno.'), box1, box2);
+      };
+      paint(); openModal('Marcar como cargados en SIGES y Pacamara', body);
+    }
     function rowMenu(ev, r) {
       ev.stopPropagation(); const had = document.querySelector('.rmenu'); document.querySelectorAll('.rmenu').forEach(m => m.remove()); if (had && had._for === r.id) return;
       const rc = ev.currentTarget.getBoundingClientRect();
@@ -1054,12 +1109,13 @@
       h('div', { class: 'stats' }, [[nOk, 'Datos completos'], [total - nOk, 'Con datos faltantes'], [nObs, 'Con observaciones'], [nVer, 'Sin verificar en físico (todos)'], [total - nVer, 'Verificados en físico'], [nAmb, 'En SIGES y Pacamara'], [nNin, 'En ninguno']].map(([n, t]) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('span', {}, t)))));
     return h('div', {},
       h('div', { class: 'kpis' }, kpi(total, 'Estudiantes', ''), kpi(nVerSg, 'Ya en SIGES: verificar documentos', 'vpend_sg', 'ok'), kpi(nDocs, 'Con documentos faltantes', 'dfalta', 'warn'), kpi(nFalta, 'Por cargar en SIGES o Pacamara', 'm_falta', 'warn'), kpi(nNuevo, 'Nuevos ingresos', 'nuevo')),
-      more, avance(),
+      more, cargaPanel(), avance(),
       h('div', { class: 'fbar' }, search, cicSel, graSel, secSel, estSel, clr, h('span', { class: 'fcount' }, `${rows.length} de ${total} estudiantes · expedientes revisados ${rows.filter(r => isVerified(r.data)).length} de ${rows.length}`)),
       chipsRow,
       h('div', { class: 'toolbar' },
         h('button', { class: 'btn ghost', title: 'Imprime la lista del filtro actual con casillas para comparar con los expedientes', onclick: () => printSheet(rows) }, '🖨 Hoja de verificación'),
         h('button', { class: 'btn' + (ui.listMode === 'docs' ? '' : ' ghost'), title: 'Casillas de documentos por alumno, directo en la lista', onclick: () => { ui.listMode = ui.listMode === 'docs' ? '' : 'docs'; render(); } }, ui.listMode === 'docs' ? '☰ Volver a la tabla' : '☑ Checklist de documentos'),
+        h('button', { class: 'btn', title: 'Dar como cargados en SIGES y Pacamara a los completos que descargaste', onclick: openCargados }, '✔ Marcar cargados'),
         h('button', { class: 'btn ghost', title: 'Copia los datos del filtro actual para el script que rellena SIGES y Pacamara', onclick: () => openScriptData(rows) }, '⚙ Datos para el script'),
         ui.listMode === 'docs' ? h('button', { class: 'btn ghost', title: 'Imprime este checklist con el estado de cada documento', onclick: () => printDocs(rows) }, '🖨 Imprimir checklist') : null,
         h('button', { class: 'btn ghost', title: 'Imprime quiénes deben documentos, por grado y sección, con teléfono del responsable', onclick: () => printMissing(rows) }, '🖨 Documentos faltantes'),
@@ -1520,6 +1576,7 @@
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `matricula_${new Date().toISOString().slice(0, 10)}.csv` });
     document.body.append(a); a.click(); a.remove();
+    store('matricula.lastexp.v1', { at: new Date().toISOString(), ids: src.map(r => r.id) });
     toast(`Exportados ${src.length} registros${nota || (src === records ? '' : ' (solo el filtro actual)')}.`);
   }
 

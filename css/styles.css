@@ -358,3 +358,13 @@ tr.xrow td{padding:0;background:#f4f7fd;border-bottom:1px solid #dbe3f2}
 .xh .sp,.xa .sp{flex:1}
 .xf .field .hint{display:none}
 .xf .field .hint.err,.xf .field .err{display:block}
+
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin-top:8px}
+.ctile{text-align:left;font:inherit;border:1.5px solid var(--line);border-radius:10px;padding:5px 9px;cursor:pointer;background:#f3f5f8;display:flex;flex-direction:column;gap:1px}
+.ctile b{font-size:13px}.ctile span{font-size:12px;color:var(--muted)}.ctile small{font-size:11px;color:#b45309}
+.ctile.part{background:#fff4e0;border-color:#f0b35a}
+.ctile.ok{background:#d9f2e3;border-color:#2e9d5b}.ctile.ok span{color:#14703a;font-weight:700}
+.ctile:hover{filter:brightness(.97)}
+.cg-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.cg-row{display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:13px}.cg-row em{margin-left:auto;font-style:normal;color:var(--muted)}
+.cg-box .btn{margin-top:8px}
