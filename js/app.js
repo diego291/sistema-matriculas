@@ -115,6 +115,24 @@
     return ch;
   }
 
+  // Una sola vez por navegador: a los alumnos que solo les falta departamento y municipio de nacimiento del responsable se les pone SAN SALVADOR / SAN SALVADOR.
+  function fillRespNacOnce() {
+    if (load('matricula.respnac.v1', false)) return 0;
+    const DK = 'Resp - Departamento nacimiento', MK = 'Resp - Municipio nacimiento';
+    let n = 0;
+    for (const r of records) {
+      if (!enTrabajo(r.data)) continue;
+      const m = missingOf(r);
+      if (!m.length || m.some(x => x.key !== DK && x.key !== MK)) continue;
+      if (!trim(r.data[DK])) r.data[DK] = 'SAN SALVADOR';
+      if (!trim(r.data[MK])) r.data[MK] = 'SAN SALVADOR';
+      r.updated = now(); _mo.delete(r.id); if (!queue.up.includes(r.id)) queue.up.push(r.id); n++;
+    }
+    if (n) { saveRecords(); saveQueue(); }
+    store('matricula.respnac.v1', true);
+    return n;
+  }
+
   // ---------- reglas ----------
   const SHOW_IF = {
     'Est - Partida año': d => d['Est - Presenta partida'] === 'Sí',
@@ -382,6 +400,7 @@
         else if (!queue.up.includes(lr.id)) queue.up.push(lr.id);
       }
       for (const lr of records) if (applyFixed(lr)) { lr.updated = now(); if (!queue.up.includes(lr.id)) queue.up.push(lr.id); }
+      const nRN = fillRespNacOnce(); if (nRN) toast(`Departamento y municipio de nacimiento del responsable: SAN SALVADOR en ${nRN} alumnos que solo les faltaba eso.`, 7000);
       if (baseDirty) baseSave();
       if (opsRemote) { cfg.operators = [...new Set([...(cfg.operators || []), ...opsRemote])]; if (operators().some(n => !opsRemote.includes(n))) pushOperators(); }
       else if (full) pushOperators();
@@ -1765,5 +1784,5 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
   if (!cfg.operator) openOperator();
   baseLoad();
-  if (configured()) pull(false);
+  if (configured()) pull(false); else if (fillRespNacOnce()) renderSoft();
 })();

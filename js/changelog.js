@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612171954';
+window.APP_VERSION = '202612172047';
 window.APP_CHANGELOG = [
+  { fecha: '17/12/2026', titulo: 'Departamento y municipio del responsable: SAN SALVADOR a los que ya estaban completos', items: [
+    'Al abrir la página se rellena, una sola vez, SAN SALVADOR / SAN SALVADOR en los alumnos a los que solo les faltaba ese dato. Los demás no se tocan.'] },
   { fecha: '17/12/2026', titulo: 'Departamento y municipio de nacimiento del responsable', items: [
     'SIGES los pide como obligatorios en el responsable: ahora la app los marca con asterisco y cuentan en «Faltan N datos», en el panel de cada alumno y en «Revisar y exportar». Los alumnos que ya estaban completos y no los tienen pasan a pendientes; los que ya marcaste como cargados siguen contando como cargados.'] },
   { fecha: '17/12/2026', titulo: 'Marcar como cargados en ambos sistemas', items: [
