@@ -167,7 +167,7 @@
   const chgTime = iso => { const t = new Date(iso); if (isNaN(t)) return ''; const hm = t.toLocaleTimeString('es-SV', { hour: '2-digit', minute: '2-digit', hour12: false }); return t.toDateString() === new Date().toDateString() ? 'hoy ' + hm : t.toLocaleDateString('es-SV', { day: '2-digit', month: '2-digit' }) + ' ' + hm; };
   const CARG = { siges: 'Matrícula - Cargado SIGES', pac: 'Matrícula - Cargado Pacamara' };
   const inSiges = d => d[V.siges] === 'Matrícula abierta en SIGES' || !!trim(d[CARG.siges]);
-  const inPaca = d => !!trim(d['Ingreso - Sección actual (referencia)']) || !!trim(d[CARG.pac]);
+  const inPaca = d => !!trim(d[CARG.pac]);   // matriculado en Pacamara = marcado como cargado (la sección actual de 2026 no cuenta)
   // ---------- base de consulta (alumnos de Pacamara que aún no se matriculan) ----------
   const ORIGEN_BASE = 'Base Pacamara';
   let baseList = [];
@@ -909,7 +909,7 @@
           h('td', {}, miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length}`) : h('span', { class: 'tag ok', title: 'Todos los campos obligatorios de SIGES y Pacamara están llenos' }, '✔ Completado')),
           h('td', { class: 'mat' },
             h('span', { class: 'pill ' + (inSiges(r.data) ? 'on' : 'off'), title: inSiges(r.data) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, 'SIGES'),
-            h('span', { class: 'pill ' + (inPaca(r.data) ? 'on' : 'off'), title: inPaca(r.data) ? 'Con sección asignada en Pacamara: ' + r.data['Ingreso - Sección actual (referencia)'] : 'Sin sección en Pacamara' }, 'Pacamara')),
+            h('span', { class: 'pill ' + (inPaca(r.data) ? 'on' : 'off'), title: inPaca(r.data) ? 'Matrícula 2027 cargada en Pacamara' : 'Aún sin matricular en Pacamara' + (trim(r.data['Ingreso - Sección actual (referencia)']) ? ' (su sección actual: ' + r.data['Ingreso - Sección actual (referencia)'] + ')' : '') }, 'Pacamara')),
           h('td', {}, isVerified(r.data)
             ? h('span', { class: 'tag ' + (r.data[V.docs] === DOCS_OK ? 'ok' : 'bad'), title: `${r.data[V.docs]}\n${r.data[V.fecha] || ''} ${r.data[V.por] || ''}` }, r.data[V.docs] === DOCS_OK ? '✔ Completo' : '✔ Faltantes')
             : h('button', { class: 'btn small', title: 'Marcar que el expediente físico coincide', onclick: e => { e.stopPropagation(); if (setVerified(r, DOCS_OK)) render(); } }, 'Verificar')),
