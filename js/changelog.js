@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612181457';
+window.APP_VERSION = '202612181648';
 window.APP_CHANGELOG = [
+  { fecha: '18/12/2026', titulo: 'Sincronización más rápida', items: [
+    'Los cambios de las demás personas llegan en unos 10 segundos (antes hasta 60) y al volver a la pestaña se sincroniza al instante.',
+    'Tus cambios se envían a la hoja en menos de 1 segundo (antes 1,5 s) y la página ya no recorre toda la hoja al abrirse.'] },
   { fecha: '18/12/2026', titulo: 'DUI y responsable en la lista', items: [
     'Debajo del NIE de cada alumno se ve ahora el responsable y su DUI (o «Sin DUI» si falta).'] },
   { fecha: '17/12/2026', titulo: 'Marca «Matrícula abierta en otra escuela»', items: [

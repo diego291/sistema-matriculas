@@ -312,7 +312,7 @@
       console.warn(e);
     } finally { flushing = false; }
   }
-  const flushSoon = debounce(flush, 1500);
+  const flushSoon = debounce(flush, 600);
 
   // ---------- avisos de edición cruzada (bloqueos suaves) ----------
   let locks = {};            // recId -> { by, at }
@@ -349,14 +349,14 @@
   }
 
   // ---------- sincronización incremental ----------
-  let pulling = false, initDone = false;
+  let pulling = false, initDone = false, pullMs = 2000, lastPull = 0;
   const shiftIso = (iso, ms) => { const t = Date.parse(iso); return isNaN(t) ? '' : new Date(t + ms).toISOString(); };
   async function pull(showToast, silent) {
     if (!configured()) { if (showToast) toast('Configura la hoja de Google primero (Configuración).'); return; }
-    if (pulling) return; pulling = true;
+    if (pulling) return; pulling = true; const t0 = Date.now();
     if (!silent) setStatus('busy', 'Sincronizando…');
     try {
-      if (!initDone) { await api('init', { columns: COLS.map(c => c.key) }); initDone = true; }
+      if (!initDone) { const sig = COLS.length + ':' + COLS.map(c => c.key).join('|').length + ':' + COLS[COLS.length - 1].key; if (cfg.initSig !== sig) { await api('init', { columns: COLS.map(c => c.key) }); cfg.initSig = sig; saveCfg(); } initDone = true; }   // «init» recorre toda la hoja: solo se pide si cambió el esquema
       const stale = !cfg.lastFull || Date.now() - cfg.lastFull > (showToast ? 15 : 60) * 60000;
       const since = cfg.incr && cfg.since && !stale ? shiftIso(cfg.since, -5 * 60000) : '';
       const res = await api('list', since ? { since } : {});
@@ -414,7 +414,7 @@
     } catch (e) {
       if (!silent) setStatus('bad', 'No se pudo conectar');
       if (showToast) toast('No se pudo conectar: ' + e.message, 6000);
-    } finally { pulling = false; refreshStatus(); }
+    } finally { pulling = false; pullMs = Date.now() - t0; lastPull = Date.now(); refreshStatus(); }
   }
 
   // ---------- modal ----------
@@ -1768,14 +1768,14 @@
       h('div', { class: 'grid' }, defFields),
       h('div', { class: 'form-actions' },
         h('button', { class: 'btn', onclick: async () => {
-          cfg.url = trim(url.value); cfg.token = trim(token.value);
+          cfg.url = trim(url.value); cfg.token = trim(token.value); cfg.initSig = "";
           cfg.defaults = Object.fromEntries(Object.entries(defs).filter(([, v]) => trim(v)));
           saveCfg(); closeModal(); refreshStatus();
           if (configured()) await pull(true); else toast('Guardado (solo local).');
         } }, 'Guardar'),
         h('button', { class: 'btn ghost', onclick: closeModal }, 'Cancelar'),
         h('button', { class: 'btn ghost', onclick: async () => {
-          cfg.url = trim(url.value); cfg.token = trim(token.value);
+          cfg.url = trim(url.value); cfg.token = trim(token.value); cfg.initSig = "";
           try { await api('init', { columns: COLS.map(c => c.key) }); toast('Conexión correcta.'); } catch (e) { toast('Falló: ' + e.message, 6000); }
         } }, 'Probar conexión')));
     openModal('Configuración', body);
@@ -1799,8 +1799,15 @@
   render(); paintOp(); paintNews();
   checkVersion(); setInterval(checkVersion, 2 * 60000);
   // Sincronización automática (solo si la hoja ya usa la versión nueva del script: es liviana)
-  setInterval(() => { if (!document.hidden && configured() && cfg.incr) pull(false, true); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  // Sondeo adaptativo: cada ~10 s si la hoja responde rápido (el tiempo de espera crece si tarda, para no atascar los guardados de los demás)
+  (function sondeo() {
+    const espera = Math.min(60000, Math.max(10000, pullMs * 4));
+    setTimeout(async () => { try { if (!document.hidden && configured() && cfg.incr) await pull(false, true); } catch (e) { /* se reintenta */ } sondeo(); }, espera);
+  })();
+  // Al volver a la pestaña se sincroniza al instante (si pasaron más de 3 s)
+  const alVolver = () => { if (!document.hidden && configured() && cfg.incr && Date.now() - lastPull > 3000) pull(false, true); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkVersion(); alVolver(); } });
+  window.addEventListener('focus', alVolver);
   if (!cfg.operator) openOperator();
   baseLoad();
   if (configured()) pull(false); else if (fillRespNacOnce()) renderSoft();

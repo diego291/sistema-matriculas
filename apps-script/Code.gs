@@ -58,8 +58,10 @@ function headers_(sheet) {
 }
 
 // Crea o completa la fila de encabezados: id, actualizado + columnas de la plantilla.
+// Si ya están todas las columnas no toca nada (antes recorría y formateaba toda la hoja en cada llamada).
 function init_(sheet, columns) {
   let h = headers_(sheet);
+  if (h.length && columns.every(function (c) { return h.indexOf(c) >= 0; })) return { ok: true, columnas: h.length, sinCambios: true };
   if (!h.length) h = FIXED.slice();
   columns.forEach(function (c) { if (h.indexOf(c) < 0) h.push(c); });
   // Una hoja nueva trae solo 26 columnas: se agregan las que falten.
@@ -74,23 +76,40 @@ function init_(sheet, columns) {
 
 // Sin `since`: devuelve todo. Con `since` (ISO): solo lo cambiado después, más la lista de todos los ids
 // (así la web detecta lo que otros borraron sin bajar todo otra vez).
+// Rápido: primero lee solo las columnas id y actualizado; después, únicamente las filas que cambiaron.
 function list_(sheet, since) {
   const h = headers_(sheet);
   const last = sheet.getLastRow();
   if (!h.length || last < 2) return { ok: true, records: [], ids: [], incremental: true };
-  const rows = sheet.getRange(2, 1, last - 1, h.length).getValues();
-  const records = [], ids = [];
-  rows.forEach(function (r) {
+  const head = sheet.getRange(2, 1, last - 1, 2).getValues();
+  const ids = [], want = [];
+  head.forEach(function (r, i) {
     if (!r[0]) return;
     ids.push(String(r[0]));
-    if (since && String(r[1]) <= since) return;
+    if (!since || String(r[1]) > since) want.push(i);
+  });
+  const records = [];
+  function push_(r) {
     const data = {};
     for (let i = 2; i < h.length; i++) {
       const v = r[i];
       if (v !== '' && v !== null) data[h[i]] = String(v);
     }
     records.push({ id: String(r[0]), updated: String(r[1]), data: data });
-  });
+  }
+  if (!want.length) return { ok: true, records: records, ids: ids, incremental: true };
+  if (!since || want.length > 40) {
+    const rows = sheet.getRange(2, 1, last - 1, h.length).getValues();
+    want.forEach(function (i) { push_(rows[i]); });
+  } else {
+    let a = 0;
+    while (a < want.length) {                         // agrupa filas contiguas para leer por bloques
+      let b = a;
+      while (b + 1 < want.length && want[b + 1] === want[b] + 1) b++;
+      sheet.getRange(want[a] + 2, 1, b - a + 1, h.length).getValues().forEach(push_);
+      a = b + 1;
+    }
+  }
   return { ok: true, records: records, ids: ids, incremental: true };
 }
 
