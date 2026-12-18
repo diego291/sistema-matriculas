@@ -109,7 +109,7 @@ add("Est - Escuela previa", g, P, "", "", "Escuela previa", TXT, "Nombre exacto 
 g = "Responsable · Identificación"
 add("Resp - NIE", g, S, "", "NIE", "", ID, "", "")
 add("Resp - NUI", g, S, "", "NUI", "", ID, "", "")
-add("Resp - DUI", g, A, "Ambos", "DUI", "DUI", ID, "Pacamara lo exige; SIGES pide al menos una identificación. 9 dígitos sin guion (ej. 058385048).", "000000000")
+add("Resp - DUI", g, A, "Ambos", "DUI", "DUI", ID, "Pacamara lo exige; SIGES pide al menos una identificación. 9 dígitos sin guion (ej. 058385048). Si el responsable no tiene DUI (p. ej. extranjero) basta llenar NIE, NUI u «Otra identificación» y no se pedirá el DUI.", "000000000")
 add("Resp - Otra identificación", g, S, "", "Otra identificación", "", TXT, "", "")
 add("Resp - Es familiar", g, S, "", "¿Es Familiar?", "", "SINO", "", "Sí")
 add("Resp - Tipo parentesco", g, A, "Pacamara", "Tipo parentesco", "Relación familiar de responsable con estudiante", "PARENTESCO", "Ver Equivalencias.", "Madre")

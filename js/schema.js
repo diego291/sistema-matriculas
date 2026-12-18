@@ -1243,7 +1243,7 @@ window.SCHEMA = {
    "pac": "DUI",
    "kind": "dui",
    "catalog": null,
-   "note": "Pacamara lo exige; SIGES pide al menos una identificación. 9 dígitos sin guion (ej. 058385048).",
+   "note": "Pacamara lo exige; SIGES pide al menos una identificación. 9 dígitos sin guion (ej. 058385048). Si el responsable no tiene DUI (p. ej. extranjero) basta llenar NIE, NUI u «Otra identificación» y no se pedirá el DUI.",
    "example": "000000000",
    "upper": false
   },

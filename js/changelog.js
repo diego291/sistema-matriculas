@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612182016';
+window.APP_VERSION = '202612182108';
 window.APP_CHANGELOG = [
+  { fecha: '18/12/2026', titulo: 'Responsable sin DUI', items: [
+    'Si el responsable tiene NIE, NUI u «Otra identificación» (por ejemplo extranjeros), ya no se pide el DUI ni cuenta como dato faltante.'] },
   { fecha: '18/12/2026', titulo: 'Arreglo: «No se pudo guardar en el navegador»', items: [
     'Los alumnos ahora se guardan en un almacén del navegador sin el límite de 5 MB que se estaba llenando. Al abrir la página se pasan solos; no se pierde nada.'] },
   { fecha: '18/12/2026', titulo: 'Sincronización más rápida', items: [

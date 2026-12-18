@@ -241,6 +241,7 @@
     return '';
   }
 
+  const RESP_OTROID = ['Resp - NIE', 'Resp - NUI', 'Resp - Otra identificación'];
   const _mo = new Map();
   function missingOf(rec) {
     const k = (ui.full ? '1' : '0') + rec.updated, c = _mo.get(rec.id);
@@ -258,6 +259,7 @@
     for (const c of COLS) {
       if (!c.req || !visible(c, d)) continue;
       if (c.key === 'Est - NIE' && d[SINNIE] === 'Sí') continue;
+      if (c.key === 'Resp - DUI' && RESP_OTROID.some(k => trim(d[k]))) continue;   // responsable sin DUI (p. ej. extranjero): basta NIE, NUI u otra identificación
       if (!trim(d[c.key]) && !(c.key === MAIL && mailOf(d['Est - NIE']))) out.push({ group: c.group, label: c.key, key: c.key });   // el correo se completa solo con NIE@clases.edu.sv
     }
     // Sin NIE/NUI/DUI SIGES no trae nada del registro: ahí sí pide zona, departamento y municipio de residencia (con NIE los trae él).
@@ -1073,8 +1075,8 @@
     function rowTr(r, list) {
         const d = r.data, miss = missingOf(r), ver = isVerified(d), fal = docsMissing(d).length, nie = trim(d['Est - NIE']);
         const sub = [nie ? nie : 'Sin NIE', trim(d['Ingreso - Grado']) || null, trim(d['Ingreso - Sección']) || trim(d['Ingreso - Sección actual (referencia)']) || null, null].filter(Boolean).join(' · ');
-        const rdui = trim(d['Resp - DUI']), rdoc = rdui || trim(d['Resp - NUI']) || trim(d['Resp - NIE']);
-        const sub2 = trim(d['Resp - Primer nombre']) ? ['Resp.: ' + fullName(d, 'Resp'), (rdui ? 'DUI ' : rdoc ? 'Doc. ' : '') + (rdoc || 'Sin DUI')].join(' · ') : 'Sin responsable · Sin DUI';
+        const rdui = trim(d['Resp - DUI']), rotro = trim(d['Resp - Otra identificación']), rdoc = rdui || trim(d['Resp - NUI']) || trim(d['Resp - NIE']) || rotro;
+        const sub2 = trim(d['Resp - Primer nombre']) ? ['Resp.: ' + fullName(d, 'Resp'), (rdui ? 'DUI ' : rdoc ? (rotro && rdoc === rotro ? 'Otra id. ' : 'Doc. ') : '') + (rdoc || 'Sin DUI')].join(' · ') : 'Sin responsable · Sin DUI';
         const tr = h('tr', { class: 'row', 'data-id': r.id, onclick: () => toggleX(tr, r, list) },
           h('td', { class: 'c1' },
             h('div', { class: 'nm' }, listName(d), d[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null, dupNie.has(nie) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'NIE repetido') : null),
@@ -1488,7 +1490,7 @@
       };
       const idEst = () => { for (const [k, t] of [['Est - NIE', 'NIE'], ['Est - NUI', 'NUI'], ['Est - DUI', 'DUI'], ['Est - Otra identificación', 'Id']]) if (trim(d[k])) return `${t} ${trim(d[k])}`; return d[SINNIE] === 'Sí' ? 'sin NIE aún' : 'sin identificación'; };
       const whoEst = () => `${fullName(d) || '(sin nombre)'} · ${idEst()}`;
-      const whoResp = () => `${fullName(d, 'Resp') || '(sin responsable)'} · ${trim(d['Resp - DUI']) ? 'DUI ' + trim(d['Resp - DUI']) : 'sin DUI'}`;
+      const whoResp = () => `${fullName(d, 'Resp') || '(sin responsable)'} · ${trim(d['Resp - DUI']) ? 'DUI ' + trim(d['Resp - DUI']) : RESP_OTROID.some(k => trim(d[k])) ? 'sin DUI (otra identificación)' : 'sin DUI'}`;
       const WHO = { est: () => 'Alumno: ' + whoEst(), hog: () => 'Alumno: ' + whoEst(), ing: () => 'Alumno: ' + whoEst(), resp: () => 'Responsable: ' + whoResp(), dir: () => `Alumno: ${fullName(d) || '(sin nombre)'}  ·  Responsable: ${fullName(d, 'Resp') || '(sin responsable)'}` };
       const status = h('span', {});
       const missSet = () => new Set(missingOf(rec).map(m => m.key));
