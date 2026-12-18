@@ -1,6 +1,6 @@
 /* Matrícula SIGES + Pacamara · app web sin servidor propio.
    Datos: navegador (localStorage) + hoja de Google (Apps Script) si está configurada. */
-(() => {
+(async () => {
   'use strict';
   const S = window.SCHEMA;
   const APP = window.APP_CONFIG || {};
@@ -52,7 +52,7 @@
   function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), ms); }
 
   // ---------- estado ----------
-  let records = load(LS.rec, []);
+  let records = [];   // se carga al arrancar (IndexedDB; localStorage solo como respaldo)
   let cfg = Object.assign({ url: '', token: '', defaults: {} }, load(LS.cfg, {}));
   if (!cfg.url && APP.url) cfg.url = APP.url;
   // Enlace de acceso: https://…/#k=CODIGO guarda el código en este navegador y lo quita de la barra de direcciones.
@@ -66,7 +66,17 @@
   })();
   let queue = Object.assign({ up: [], del: [] }, load(LS.q, {}));
   const ui = { status: '', autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', f: { ciclo: new Set(), grado: new Set(), sec: new Set() }, openMs: '', solo: load('matricula.solo.v1', true) };
-  const saveRecords = debounce(() => store(LS.rec, records), 250);
+  // Los alumnos se guardan en IndexedDB (localStorage solo admite ~5 MB y ya no alcanzaba para todos los alumnos).
+  const recDb = () => new Promise((res, rej) => { try { const r = indexedDB.open('matriculas-rec', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
+  let recIdb = true, recWarned = false;
+  async function recLoad() { const db = await recDb(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get('records'); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
+  async function recPut(arr) { const db = await recDb(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(arr, 'records'); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); }
+  function saveRecordsNow() {
+    if (!recIdb) return store(LS.rec, records);
+    recPut(records)
+      .catch(e => { if (!recWarned) { recWarned = true; toast('No se pudo guardar en el navegador: ' + (e && e.message || e), 6000); } });
+  }
+  const saveRecords = debounce(saveRecordsNow, 200);
   const saveQueue = () => store(LS.q, queue);
   const saveCfg = () => store(LS.cfg, cfg);
 
@@ -406,7 +416,7 @@
       if (opsRemote) { cfg.operators = [...new Set([...(cfg.operators || []), ...opsRemote])]; if (operators().some(n => !opsRemote.includes(n))) pushOperators(); }
       else if (full) pushOperators();
       if (maxUpd) cfg.since = maxUpd; if (full) cfg.lastFull = Date.now(); saveCfg();
-      saveQueue(); store(LS.rec, records);
+      saveQueue(); saveRecordsNow();
       await flush();
       renderSoft(); paintLockBar();
       if (openChanged) toast('⚠ Otra persona modificó a este alumno. Vuelve a abrir la ficha para ver sus cambios.', 6000);
@@ -1198,7 +1208,7 @@
     records = records.filter(x => x.id !== id);
     queue.up = queue.up.filter(i => i !== id);
     if (!queue.del.includes(id)) queue.del.push(id);
-    saveQueue(); store(LS.rec, records); flushSoon(); render();
+    saveQueue(); saveRecordsNow(); flushSoon(); render();
   }
   function openRec(id, fresh) { ui.view = 'form'; ui.id = id; ui.step = 0; ui.full = false; ui.acc = null; ui.snap = null; ui.snapFor = fresh ? null : id; render(); window.scrollTo(0, 0); acquireLock(id); }
 
@@ -1749,7 +1759,7 @@
       if (!queue.up.includes(rec.id)) queue.up.push(rec.id);
       n++;
     }
-    saveQueue(); store(LS.rec, records); flushSoon(); render();
+    saveQueue(); saveRecordsNow(); flushSoon(); render();
     toast(`Importados ${n} registros` + (dup ? `; ${dup} omitidos por NIE repetido.` : '.'), 5000);
   }
 
@@ -1794,7 +1804,14 @@
   $('#btnImport').addEventListener('click', () => $('#fileCsv').click());
   $('#fileCsv').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) importCsv(await f.text()); });
   window.addEventListener('online', flushSoon);
-  window.addEventListener('beforeunload', () => store(LS.rec, records));
+  window.addEventListener('beforeunload', saveRecordsNow);
+  // Carga de alumnos: IndexedDB; si todavía están en localStorage (versión anterior) se pasan a IndexedDB
+  try {
+    const viejo = load(LS.rec, null); let got = null;
+    try { got = await recLoad(); } catch (e) { recIdb = false; }
+    if (got && got.length) records = got; else if (viejo) records = viejo;
+    if (recIdb && viejo) { try { await recPut(records); localStorage.removeItem(LS.rec); cfg.lastFull = 0; cfg.since = ''; saveCfg(); } catch (e) { recIdb = false; } }   // la copia vieja pudo quedar atrasada por el límite: se baja todo de la hoja una vez
+  } catch (e) { records = load(LS.rec, []); recIdb = false; }
   { let ch = false; records.forEach(r => { if (applyFixed(r)) { r.updated = now(); if (!queue.up.includes(r.id)) queue.up.push(r.id); ch = true; } }); if (ch) { saveRecords(); saveQueue(); } }
   render(); paintOp(); paintNews();
   checkVersion(); setInterval(checkVersion, 2 * 60000);

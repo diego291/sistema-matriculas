@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612181648';
+window.APP_VERSION = '202612182016';
 window.APP_CHANGELOG = [
+  { fecha: '18/12/2026', titulo: 'Arreglo: «No se pudo guardar en el navegador»', items: [
+    'Los alumnos ahora se guardan en un almacén del navegador sin el límite de 5 MB que se estaba llenando. Al abrir la página se pasan solos; no se pierde nada.'] },
   { fecha: '18/12/2026', titulo: 'Sincronización más rápida', items: [
     'Los cambios de las demás personas llegan en unos 10 segundos (antes hasta 60) y al volver a la pestaña se sincroniza al instante.',
     'Tus cambios se envían a la hoja en menos de 1 segundo (antes 1,5 s) y la página ya no recorre toda la hoja al abrirse.'] },
