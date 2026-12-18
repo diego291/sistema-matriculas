@@ -1062,11 +1062,13 @@
     const tbodyOf = el => el.closest('tbody');
     function rowTr(r, list) {
         const d = r.data, miss = missingOf(r), ver = isVerified(d), fal = docsMissing(d).length, nie = trim(d['Est - NIE']);
-        const sub = [nie ? nie : 'Sin NIE', trim(d['Ingreso - Grado']) || null, trim(d['Ingreso - Sección']) || trim(d['Ingreso - Sección actual (referencia)']) || null, trim(d['Resp - Primer nombre']) ? 'Resp.: ' + fullName(d, 'Resp') : null].filter(Boolean).join(' · ');
+        const sub = [nie ? nie : 'Sin NIE', trim(d['Ingreso - Grado']) || null, trim(d['Ingreso - Sección']) || trim(d['Ingreso - Sección actual (referencia)']) || null, null].filter(Boolean).join(' · ');
+        const rdui = trim(d['Resp - DUI']), rdoc = rdui || trim(d['Resp - NUI']) || trim(d['Resp - NIE']);
+        const sub2 = trim(d['Resp - Primer nombre']) ? ['Resp.: ' + fullName(d, 'Resp'), (rdui ? 'DUI ' : rdoc ? 'Doc. ' : '') + (rdoc || 'Sin DUI')].join(' · ') : 'Sin responsable · Sin DUI';
         const tr = h('tr', { class: 'row', 'data-id': r.id, onclick: () => toggleX(tr, r, list) },
           h('td', { class: 'c1' },
             h('div', { class: 'nm' }, listName(d), d[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null, dupNie.has(nie) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'NIE repetido') : null),
-            h('div', { class: 'sub' }, sub)),
+            h('div', { class: 'sub' }, sub), h('div', { class: 'sub' }, sub2)),
           h('td', { class: 'est' },
             h('div', { class: 'mat' },
               h('span', { class: 'pill ' + (inSiges(d) ? 'on' : 'off'), title: inSiges(d) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, 'SIGES'),

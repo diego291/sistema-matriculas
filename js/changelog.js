@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612172202';
+window.APP_VERSION = '202612181457';
 window.APP_CHANGELOG = [
+  { fecha: '18/12/2026', titulo: 'DUI y responsable en la lista', items: [
+    'Debajo del NIE de cada alumno se ve ahora el responsable y su DUI (o «Sin DUI» si falta).'] },
   { fecha: '17/12/2026', titulo: 'Marca «Matrícula abierta en otra escuela»', items: [
     'Cada alumno tiene el botón «🏫 Otra escuela» en la lista y en la ficha. Al marcarlo aparece una etiqueta morada en su fila y queda guardado quién y cuándo lo marcó; al tocarlo de nuevo se quita.',
     'En el filtro «Estado» hay una opción nueva para ver solo a los alumnos con matrícula abierta en otra escuela.'] },
