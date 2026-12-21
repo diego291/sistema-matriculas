@@ -92,7 +92,7 @@
   // Valores fijos (siempre iguales, no editables): la Sede del centro.
   const FIXED = Object.assign({}, APP.fixed || {});
   const BLOCK_KEYS = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Opción', 'Ingreso - Grado', 'Ingreso - Sección', 'Ingreso - Año lectivo'];
-  const blockData = () => Object.assign({}, cfg.block || {});
+  const blockData = () => { if (cfg.block && normSecMedia(cfg.block)) saveCfg(); return Object.assign({}, cfg.block || {}); };
   const blockLabel = () => { const b = cfg.block || {}; return b['Ingreso - Grado'] ? [b['Ingreso - Grado'], b['Ingreso - Sección']].filter(Boolean).join(' · ') : ''; };
   /** Si la lista está filtrada a un solo ciclo, grado o sección, el alumno nuevo nace con ese valor (para que no desaparezca del filtro). */
   const filterData = () => {
@@ -126,12 +126,16 @@
     if (/tecnic/.test(norm(d['Ingreso - Modalidad educativa']))) { if (!trim(d[OPC])) { d[OPC] = OPC_DEF; return true; } return false; }
     if (trim(d[OPC])) { d[OPC] = ''; return true; } return false;
   };
+  // Bachillerato (Educación Media): las secciones de SIGES son «Jornada»; «Matutino/Vespertino» es un error de captura y se corrige solo
+  const normSecMedia = d => { if (trim(d['Ingreso - Nivel']) !== 'Educación Media') return false; const m = /^([A-Z]) - (Matutino|Vespertino)$/.exec(trim(d['Ingreso - Sección'])); if (!m) return false; d['Ingreso - Sección'] = m[1] + ' - Jornada'; return true; };
+  if (cfg.block && normSecMedia(cfg.block)) saveCfg();
   const syncOpc = (root, d) => { const s = root && root.querySelector && root.querySelector('[data-key="Ingreso - Opción"] select'); if (s) s.value = d[OPC] || ''; };
   function applyFixed(rec) {
     let ch = false;
     for (const k in FIXED) if (rec.data[k] !== FIXED[k]) { rec.data[k] = FIXED[k]; ch = true; }
     if (trim(rec.data[OTRA]) && trim(rec.data[CARG.siges])) { rec.data[CARG.siges] = ''; ch = true; }   // con matrícula en otra escuela no se puede matricular en SIGES (Pacamara sí)
     if (fillOpc(rec.data)) ch = true;
+    if (normSecMedia(rec.data)) ch = true;
     if (fillFecha(rec.data)) ch = true;
     return ch;
   }
@@ -847,7 +851,7 @@
   function openBlock(rows) {
     const b = Object.assign({ 'Ingreso - Año lectivo': String(new Date().getFullYear() + 1) }, cfg.block || {});
     const keys = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Opción', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
-    fillOpc(b);
+    normSecMedia(b); fillOpc(b);
     const grid = h('div', { class: 'grid' }, keys.map(k => field(BYKEY[k], b, () => { fillOpc(b); syncOpc(grid, b); const o = grid.querySelector('[data-key="Ingreso - Opción"]'); if (o) o.hidden = !visible(BYKEY[k0], b); })));
     const k0 = 'Ingreso - Opción';
     { const o = grid.querySelector('[data-key="Ingreso - Opción"]'); if (o) o.hidden = !visible(BYKEY[k0], b); }

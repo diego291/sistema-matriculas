@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612212006';
+window.APP_VERSION = '202612212022';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Corrección automática de sección en bachillerato', items: [
+    'Si un alumno de bachillerato (o el bloque guardado) trae sección Matutino/Vespertino, se cambia solo a «Jornada» con la misma letra.'] },
   { fecha: '21/12/2026', titulo: 'Secciones de bachillerato solo Jornada', items: [
     'En Educación Media la lista de secciones solo ofrece las «Jornada» (como en SIGES), para que no se creen tarjetas duplicadas por elegir «Matutino».'] },
   { fecha: '21/12/2026', titulo: 'Opción en el bloque de matrícula', items: [
