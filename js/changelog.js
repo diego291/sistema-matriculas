@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211521';
+window.APP_VERSION = '202612211605';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Campo «Opción» para bachillerato técnico', items: [
+    'Nuevo campo «Opción» en Datos de ingreso (solo bachillerato técnico). Se llena solo con SALUD Y BIENESTAR SOCIAL, es el que pide SIGES, y sale en el CSV para el script.'] },
   { fecha: '21/12/2026', titulo: 'Bachillerato General y Técnico separados', items: [
     'En el cuadro de secciones, los años de bachillerato aparecen separados: «General» (azul) y «Técnico» (naranja). Al tocar un recuadro se filtra la lista solo con esa modalidad y aparece un chip «Bachillerato General/Técnico» que se puede quitar.'] },
   { fecha: '21/12/2026', titulo: 'Colores de carga: cargados, nuevos y con cambios', items: [

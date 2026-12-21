@@ -119,10 +119,13 @@
   /** Pone los valores fijos en el registro; devuelve true si cambió algo. */
   const MAIL = 'Est - Correo electrónico';
   const mailOf = nie => /^\d{5,}$/.test(trim(nie)) ? trim(nie) + '@clases.edu.sv' : '';
+  const OPC = 'Ingreso - Opción', OPC_DEF = 'SALUD Y BIENESTAR SOCIAL';   // SIGES pide la «Opción» a los de bachillerato técnico
+  const fillOpc = d => { if (/tecnic/.test(norm(d['Ingreso - Modalidad educativa'])) && !trim(d[OPC])) { d[OPC] = OPC_DEF; return true; } return false; };
   function applyFixed(rec) {
     let ch = false;
     for (const k in FIXED) if (rec.data[k] !== FIXED[k]) { rec.data[k] = FIXED[k]; ch = true; }
     if (trim(rec.data[OTRA]) && trim(rec.data[CARG.siges])) { rec.data[CARG.siges] = ''; ch = true; }   // con matrícula en otra escuela no se puede matricular en SIGES (Pacamara sí)
+    if (fillOpc(rec.data)) ch = true;
     return ch;
   }
 
@@ -158,6 +161,7 @@
     'Est - Medicamentos': d => d['Est - Toma medicamento permanente'] === 'Sí',
     'Est - Compañía de internet': d => d['Est - Internet residencial'] === 'Sí',
     'Est - Ocupación': d => d['Est - Trabaja'] === 'Sí',
+    'Ingreso - Opción': d => /tecnic/.test(norm(d['Ingreso - Modalidad educativa'])),   // solo bachillerato técnico
   };
   const visible = (c, d) => !SHOW_IF[c.key] || SHOW_IF[c.key](d);
   const sysVisible = c => ui.sys === 'all' || c.system === 'Ambos' || c.system === 'Interno' || c.system === ui.sys;
@@ -285,6 +289,7 @@
   // ---------- almacenamiento / sincronización ----------
   const rec$ = id => records.find(r => r.id === id);
   function touch(rec) {
+    fillOpc(rec.data);
     { const d = rec.data; if (!trim(d[HUELLA]) && hmem.has(rec.id) && trim(d[CARG.pac]) && (trim(d[CARG.siges]) || trim(d[OTRA]))) d[HUELLA] = hmem.get(rec.id); }   // primera edición de un cargado sin huella: se guarda la de antes de editar
     rec.updated = now(); _mo.delete(rec.id); paintRailSoon();
     rec.data[EDBY] = cfg.operator || 'Sin nombre';

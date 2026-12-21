@@ -1850,6 +1850,20 @@ window.SCHEMA = {
    "upper": false
   },
   {
+   "key": "Ingreso - Opción",
+   "label": "Opción",
+   "group": "Datos de ingreso",
+   "system": "SIGES",
+   "req": "SIGES",
+   "siges": "Opción",
+   "pac": "",
+   "kind": "text",
+   "catalog": null,
+   "note": "Solo bachillerato técnico. SIGES la pide (ej. SALUD Y BIENESTAR SOCIAL); se llena sola.",
+   "example": "SALUD Y BIENESTAR SOCIAL",
+   "upper": false
+  },
+  {
    "key": "Ingreso - Grado",
    "label": "Grado",
    "group": "Datos de ingreso",
