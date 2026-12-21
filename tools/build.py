@@ -168,7 +168,7 @@ add("Ingreso - Opción", g, S, "SIGES", "Opción", "", "OPCION", "Solo bachiller
 add("Ingreso - Grado", g, A, "Ambos", "Grado", "Sección (incluye el grado)", TXT, "Pacamara guarda grado + letra juntos (ej. PRIMER GRADO A).", "Primer grado")
 add("Ingreso - Año lectivo", g, S, "", "Año lectivo", "", TXT, "", "2027")
 add("Ingreso - Sección", g, A, "Ambos", "Sección", "Sección", TXT, "Letra (A, B, C, D).", "A")
-add("Ingreso - Fecha de ingreso", g, S, "", "Fecha de ingreso", "", DATE, "dd/mm/aaaa.", "")
+add("Ingreso - Fecha de ingreso", g, S, "SIGES", "Fecha de ingreso", "", DATE, "dd/mm/aaaa. Se llena sola con 01/01/2027.", "01/01/2027")
 add("Ingreso - Provisional", g, S, "", "Provisional", "", "SINO", "", "No")
 add("Ingreso - Observaciones", g, S, "", "Observaciones", "", TXT, "", "")
 g = "Interno · Observaciones"

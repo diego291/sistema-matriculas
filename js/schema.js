@@ -1910,13 +1910,13 @@ window.SCHEMA = {
    "label": "Fecha de ingreso",
    "group": "Datos de ingreso",
    "system": "SIGES",
-   "req": "",
+   "req": "SIGES",
    "siges": "Fecha de ingreso",
    "pac": "",
    "kind": "date",
    "catalog": null,
-   "note": "dd/mm/aaaa.",
-   "example": "",
+   "note": "dd/mm/aaaa. Se llena sola con 01/01/2027.",
+   "example": "01/01/2027",
    "upper": false
   },
   {

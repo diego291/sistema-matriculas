@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211610';
+window.APP_VERSION = '202612211915';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Fecha de ingreso obligatoria', items: [
+    'La fecha de ingreso es obligatoria y se llena sola con 01/01/2027 en todos los alumnos que no la tengan.'] },
   { fecha: '21/12/2026', titulo: 'Campo «Opción» para bachillerato técnico', items: [
     'Nuevo campo «Opción» en Datos de ingreso (solo bachillerato técnico), como lista desplegable con las 59 opciones de SIGES. Por defecto SALUD Y BIENESTAR SOCIAL, y sale en el CSV para el script.'] },
   { fecha: '21/12/2026', titulo: 'Bachillerato General y Técnico separados', items: [
