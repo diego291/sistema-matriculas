@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211929';
+window.APP_VERSION = '202612211936';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Buscador sin tildes', items: [
+    'El buscador ignora tildes y mayúsculas: «sofia» encuentra «Sofía».'] },
   { fecha: '21/12/2026', titulo: 'Pase a bachillerato General o Técnico', items: [
     'En la lista de Primer Año de bachillerato, cada fila trae un selector General | Técnico. Un clic fija la modalidad, la opción (Técnico: Salud y Bienestar Social), Primer Año, sección A - Jornada, año 2027 y fecha de ingreso.',
     'La fila muestra una etiqueta con el bachillerato elegido.'] },

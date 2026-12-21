@@ -883,7 +883,7 @@
     const secs = optsOf(d => seccOf(d), 'sec', (x, y) => x.localeCompare(y, 'es'));
     const nieCount = new Map(); records.forEach(r => { const n = trim(r.data['Est - NIE']); if (n) nieCount.set(n, (nieCount.get(n) || 0) + 1); });
     const dupNie = new Set([...nieCount].filter(([, c]) => c > 1).map(([n]) => n));
-    const q = ui.search.toLowerCase();
+    const q = norm(ui.search);   // sin tildes ni mayúsculas: «sofia» encuentra «Sofía»
     const rows = records.filter(r => {
       if (!pass(r.data)) return false;
       if (ui.solo && missingOf(r).length) return false;   // modo «solo completados»: los incompletos no se muestran
@@ -911,7 +911,7 @@
       if (ui.status === 'nuevo' && r.data[V.tipo] !== 'Nuevo ingreso') return false;
       if (ui.status === 'dup' && !dupNie.has(trim(r.data['Est - NIE']))) return false;
       if (!q) return true;
-      return [fullName(r.data), r.data['Est - NIE'], r.data['Resp - DUI'], fullName(r.data, 'Resp'), r.data[OBS]].join(' ').toLowerCase().includes(q);
+      return norm([fullName(r.data), r.data['Est - NIE'], r.data['Resp - DUI'], fullName(r.data, 'Resp'), r.data[OBS]].join(' ')).includes(q);
     }).sort(byName);
 
     const nOcultos = ui.solo ? records.filter(r => enTrabajo(r.data) && missingOf(r).length).length : 0;
@@ -1413,8 +1413,8 @@
       const list = h('div', { class: 'list-pick' });
       const filt = h('input', { type: 'search', placeholder: 'Buscar responsable…' });
       const paint = () => {
-        const q = filt.value.toLowerCase();
-        const items = [...seen.values()].filter(r => !q || (fullName(r.data, 'Resp') + ' ' + (r.data['Resp - DUI'] || '')).toLowerCase().includes(q));
+        const q = norm(filt.value);
+        const items = [...seen.values()].filter(r => !q || norm(fullName(r.data, 'Resp') + ' ' + (r.data['Resp - DUI'] || '')).includes(q));
         list.replaceChildren(...(items.length ? items.map(r => h('button', { onclick: () => applyResp(r) }, fullName(r.data, 'Resp'), ' ', h('small', {}, r.data['Resp - DUI'] || 'sin DUI'))) : [h('div', { class: 'empty' }, 'Sin responsables registrados todavía.')]));
       };
       filt.addEventListener('input', paint); paint();
