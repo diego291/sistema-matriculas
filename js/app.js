@@ -91,7 +91,7 @@
   };
   // Valores fijos (siempre iguales, no editables): la Sede del centro.
   const FIXED = Object.assign({}, APP.fixed || {});
-  const BLOCK_KEYS = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Sección', 'Ingreso - Año lectivo'];
+  const BLOCK_KEYS = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Opción', 'Ingreso - Grado', 'Ingreso - Sección', 'Ingreso - Año lectivo'];
   const blockData = () => Object.assign({}, cfg.block || {});
   const blockLabel = () => { const b = cfg.block || {}; return b['Ingreso - Grado'] ? [b['Ingreso - Grado'], b['Ingreso - Sección']].filter(Boolean).join(' · ') : ''; };
   /** Si la lista está filtrada a un solo ciclo, grado o sección, el alumno nuevo nace con ese valor (para que no desaparezca del filtro). */
@@ -122,7 +122,11 @@
   const OPC = 'Ingreso - Opción', OPC_DEF = 'SALUD Y BIENESTAR SOCIAL';   // SIGES pide la «Opción» a los de bachillerato técnico
   const FECHA_ING = 'Ingreso - Fecha de ingreso', FECHA_DEF = '01/01/2027';   // fecha de ingreso de la matrícula 2027
   const fillFecha = d => { if (!trim(d[FECHA_ING])) { d[FECHA_ING] = FECHA_DEF; return true; } return false; };
-  const fillOpc = d => { if (/tecnic/.test(norm(d['Ingreso - Modalidad educativa'])) && !trim(d[OPC])) { d[OPC] = OPC_DEF; return true; } return false; };
+  const fillOpc = d => {   // técnico: Opción por defecto; cualquier otra modalidad: sin Opción
+    if (/tecnic/.test(norm(d['Ingreso - Modalidad educativa']))) { if (!trim(d[OPC])) { d[OPC] = OPC_DEF; return true; } return false; }
+    if (trim(d[OPC])) { d[OPC] = ''; return true; } return false;
+  };
+  const syncOpc = (root, d) => { const s = root && root.querySelector && root.querySelector('[data-key="Ingreso - Opción"] select'); if (s) s.value = d[OPC] || ''; };
   function applyFixed(rec) {
     let ch = false;
     for (const k in FIXED) if (rec.data[k] !== FIXED[k]) { rec.data[k] = FIXED[k]; ch = true; }
@@ -842,8 +846,11 @@
 
   function openBlock(rows) {
     const b = Object.assign({ 'Ingreso - Año lectivo': String(new Date().getFullYear() + 1) }, cfg.block || {});
-    const keys = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
-    const grid = h('div', { class: 'grid' }, keys.map(k => field(BYKEY[k], b, () => {})));
+    const keys = ['Ingreso - Nivel', 'Ingreso - Ciclo', 'Ingreso - Modalidad educativa', 'Ingreso - Modalidad atención', 'Ingreso - Opción', 'Ingreso - Grado', 'Ingreso - Año lectivo', 'Ingreso - Sección'];
+    fillOpc(b);
+    const grid = h('div', { class: 'grid' }, keys.map(k => field(BYKEY[k], b, () => { fillOpc(b); syncOpc(grid, b); const o = grid.querySelector('[data-key="Ingreso - Opción"]'); if (o) o.hidden = !visible(BYKEY[k0], b); })));
+    const k0 = 'Ingreso - Opción';
+    { const o = grid.querySelector('[data-key="Ingreso - Opción"]'); if (o) o.hidden = !visible(BYKEY[k0], b); }
     const need = () => !b['Ingreso - Grado'] ? (toast('Elige al menos hasta el grado.'), false) : true;
     const n = rows ? rows.length : 0;
     const body = h('div', {},
@@ -1361,7 +1368,7 @@
       // visibilidad condicional
       stepCols().forEach(cc => { const el = main.querySelector(`[data-key="${CSS.escape(cc.key)}"]`); if (el) el.hidden = !visible(cc, d); });
       nameEl.textContent = fullName(d);
-      touch(rec); savedEl.textContent = 'Guardado'; paintNav();
+      touch(rec); syncOpc(main, d); savedEl.textContent = 'Guardado'; paintNav();
     };
 
     function paintMain() {

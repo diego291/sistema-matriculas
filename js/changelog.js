@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211937';
+window.APP_VERSION = '202612211948';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Opción en el bloque de matrícula', items: [
+    'El bloque de matrícula ahora muestra «Opción» cuando eliges Bachillerato Técnico Vocacional (por defecto Salud y Bienestar Social) y la aplica a los alumnos del bloque.',
+    'Si un alumno cambia a otra modalidad que no es técnica, la Opción se quita sola; al cambiarlo a técnico, se pone sola y se ve al instante en la ficha.'] },
   { fecha: '21/12/2026', titulo: 'Selector General | Técnico también en Noveno', items: [
     'Los alumnos que aún figuran en Noveno Grado también tienen el selector General | Técnico; al elegir, pasan a Primer Año de ese bachillerato.'] },
   { fecha: '21/12/2026', titulo: 'Buscador sin tildes', items: [
