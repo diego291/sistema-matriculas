@@ -386,3 +386,21 @@ tr.row.otra-row>td{background:#f3e8ff}
 tr.row.otra-row>td:first-child{box-shadow:inset 5px 0 0 #8b5cf6}
 tr.row.otra-row:hover>td{background:#ecdcff}
 tr.row.otra-row.sel>td{background:#e4d0fb}
+
+/* estados de carga: verde = cargado · azul = nuevo por cargar · lila = otra escuela · naranja = cambió después de cargar */
+tr.row.cargado-row>td{background:#e9f8ee}
+tr.row.cargado-row>td:first-child{box-shadow:inset 5px 0 0 #2e9d5b}
+tr.row.nuevo-row>td{background:#e6f0ff}
+tr.row.nuevo-row>td:first-child{box-shadow:inset 5px 0 0 #3b82f6}
+tr.row.otra-row>td{background:#f3e8ff}
+tr.row.otra-row>td:first-child{box-shadow:inset 5px 0 0 #8b5cf6}
+tr.row.cambio-row>td{background:#fff0dc}
+tr.row.cambio-row>td:first-child{box-shadow:inset 5px 0 0 #f59e0b}
+tr.row.cargado-row:hover>td{background:#dcf3e4}tr.row.nuevo-row:hover>td{background:#d8e7ff}tr.row.cambio-row:hover>td{background:#ffe6c2}
+.tag.cambio{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}
+.tag.cargado{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.tag.nuevop{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}
+.btn.cambio-on{background:#fff0dc;color:#9a3412;border-color:#fdba74}
+.pill-n,.pill-c{border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:8px;cursor:pointer}
+.pill-n{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}
+.pill-c{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}

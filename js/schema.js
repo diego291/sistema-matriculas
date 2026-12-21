@@ -2144,6 +2144,20 @@ window.SCHEMA = {
    "upper": false
   },
   {
+   "key": "Matrícula - Huella al cargar",
+   "label": "Huella de los datos al cargar",
+   "group": "Interno · Observaciones",
+   "system": "Interno",
+   "req": "",
+   "siges": "",
+   "pac": "",
+   "kind": "text",
+   "catalog": null,
+   "note": "Código interno: sirve para saber si el alumno cambió después de cargarlo en SIGES y Pacamara. No editar.",
+   "example": "",
+   "upper": false
+  },
+  {
    "key": "Matrícula - Cargado SIGES",
    "label": "Cargado SIGES",
    "group": "Interno · Observaciones",

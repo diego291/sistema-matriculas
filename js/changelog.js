@@ -1,6 +1,10 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211504';
+window.APP_VERSION = '202612211511';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Colores de carga: cargados, nuevos y con cambios', items: [
+    'Fila verde: matrícula cargada (SIGES y Pacamara; con otra escuela basta Pacamara). Fila azul: nuevo ingreso que todavía no se carga. Fila lila: otra escuela. Fila naranja: ya estaba cargado pero cambió después.',
+    'Para los naranja aparece «✔ Ya lo actualicé»: lo pulsas cuando pasaste los cambios a SIGES/Pacamara y la fila vuelve a verde.',
+    'Arriba del cuadro de secciones se ven los totales «🆕 nuevos por cargar» y «✎ con cambios» (tócalos para ver la lista). También están en el filtro Estado.'] },
   { fecha: '21/12/2026', titulo: 'Fila morada para «Otra escuela»', items: [
     'Los alumnos marcados con matrícula en otra escuela se ven con toda la fila en color morado y una barra morada a la izquierda, para identificarlos rápido en la lista.'] },
   { fecha: '21/12/2026', titulo: 'Otra escuela: en SIGES no, en Pacamara sí', items: [

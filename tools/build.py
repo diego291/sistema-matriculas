@@ -185,6 +185,8 @@ add("Matrícula - Doc Foto", g, "Interno", "", "", "", "DOC", "Documento: Foto."
 add("Matrícula - Doc Certificado", g, "Interno", "", "", "", "DOC", "Documento: Certificado de promoción.", "")
 add("Matrícula - Doc Conducta", g, "Interno", "", "", "", "DOC", "Documento: Constancia de conducta.", "")
 add("Matrícula - Doc NIE", g, "Interno", "", "", "", "DOC", "Documento: NIE (copia).", "")
+add("Matrícula - Otra escuela", g, "Interno", "", "", "", TXT, "Fecha y quién marcó que el alumno tiene matrícula abierta en otra escuela (se llena con el botón).", "")
+add("Matrícula - Huella al cargar", g, "Interno", "", "", "", TXT, "Código interno: sirve para saber si el alumno cambió después de cargarlo en SIGES y Pacamara. No editar.", "")
 add("Matrícula - Cargado SIGES", g, "Interno", "", "", "", TXT, "Fecha y quién lo cargó en SIGES (se llena con el botón).", "")
 add("Matrícula - Cargado Pacamara", g, "Interno", "", "", "", TXT, "Fecha y quién lo cargó en Pacamara (se llena con el botón).", "")
 add("Matrícula - Sin NIE", g, "Interno", "", "", "", TXT, "Alumno de nuevo ingreso que aún no tiene NIE (se marca con la casilla).", "")
