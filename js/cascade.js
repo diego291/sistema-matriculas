@@ -51,7 +51,7 @@
       case K.aten: return keys(TREE[n] && TREE[n][c] && TREE[n][c][m]);
       case K.grado: return (((TREE[n] || {})[c] || {})[m] || {})[a] || [];
       case K.anio: return YEARS;
-      case K.sec: return SECS;
+      case K.sec: return n === 'Educación Media' ? SECS.filter(s => /Jornada/.test(s)) : SECS;   // bachillerato: solo secciones «Jornada» (como en SIGES)
     }
     return [];
   }
