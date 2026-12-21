@@ -371,3 +371,11 @@ tr.xrow td{padding:0;background:#f4f7fd;border-bottom:1px solid #dbe3f2}
 
 .tag.otra{background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe}
 .btn.otra-on{background:#f3e8ff;color:#6b21a8;border-color:#d8b4fe}
+
+.pill-o{background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:8px}
+.ctile{min-height:54px}
+.ctile .o{font-size:11px;color:#6b21a8;font-weight:600}
+.ctile.otra{background:#ede4fb;border-color:#8b5cf6;border-style:dashed}.ctile.otra span{color:#5b21b6;font-weight:700}.ctile.otra small{font-weight:400}
+.ctile.part.tiene-o,.ctile.none.tiene-o{box-shadow:inset 4px 0 0 #8b5cf6}
+.cbar{display:flex;height:6px;border-radius:4px;overflow:hidden;background:#e4e7ee;margin-top:4px}
+.cbar i{display:block;height:100%}.cbar .g{background:#2e9d5b}.cbar .p{background:#8b5cf6}.cbar .f{background:repeating-linear-gradient(45deg,#f0b35a,#f0b35a 3px,#f9d9a3 3px,#f9d9a3 6px)}

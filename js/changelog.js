@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612182108';
+window.APP_VERSION = '202612211454';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Cuadro de secciones: alumnos en otra escuela', items: [
+    'Cada sección muestra cuántos pendientes lo son porque tienen matrícula abierta en otra escuela (🏫), con una barra verde / lila / rayada.',
+    'Si lo único que falta en una sección es de otra escuela, el recuadro queda lila con borde discontinuo. Arriba se ve el total.'] },
   { fecha: '18/12/2026', titulo: 'Responsable sin DUI', items: [
     'Si el responsable tiene NIE, NUI u «Otra identificación» (por ejemplo extranjeros), ya no se pide el DUI ni cuenta como dato faltante.'] },
   { fecha: '18/12/2026', titulo: 'Arreglo: «No se pudo guardar en el navegador»', items: [

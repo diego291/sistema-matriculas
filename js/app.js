@@ -950,8 +950,9 @@
       const m = new Map();
       records.forEach(r => {
         const d = r.data; if (!enTrabajo(d)) return;
-        const g = gradoOf(d), sc = seccOf(d), k = g + '\u0001' + sc, e = m.get(k) || { g, s: sc, comp: 0, carg: 0, inc: 0, pend: [] };
-        if (bothLoaded(d)) { e.comp++; e.carg++; } else if (!missingOf(r).length) { e.comp++; e.pend.push(r); } else e.inc++;
+        const g = gradoOf(d), sc = seccOf(d), k = g + '\u0001' + sc, e = m.get(k) || { g, s: sc, comp: 0, carg: 0, inc: 0, pend: [], otra: 0, otraC: 0 };
+        const otra = !!trim(d[OTRA]);
+        if (bothLoaded(d)) { e.comp++; e.carg++; } else if (!missingOf(r).length) { e.comp++; e.pend.push(r); if (otra) { e.otra++; e.otraC++; } } else { e.inc++; if (otra) e.otra++; }   // otra = pendientes porque ya tienen matrícula abierta en otra escuela
         m.set(k, e);
       });
       return [...m.values()].sort((a, b) => byGrade(a.g, b.g) || a.s.localeCompare(b.s, 'es'));
@@ -965,15 +966,19 @@
     const ORD = { Primer: '1°', Segundo: '2°', Tercer: '3°', Cuarto: '4°', Quinto: '5°', Sexto: '6°', Séptimo: '7°', Octavo: '8°', Noveno: '9°' };
     const shortG = g => g.replace(/^(\S+) Grado$/, (m, o) => (ORD[o] || o) + ' grado').replace(/^(\S+) Año$/, (m, o) => (ORD[o] || o) + ' año').replace('Parvularia ', 'Parv. ');
     function cargaPanel() {
-      const gs = cargaGroups(), tot = gs.reduce((a, e) => a + e.carg, 0), totc = gs.reduce((a, e) => a + e.comp, 0);
-      const det = h('details', { class: 'avance cargapan' }, h('summary', {}, `Cargados en SIGES y Pacamara por sección · ${tot} de ${totc} completos`),
+      const gs = cargaGroups(), tot = gs.reduce((a, e) => a + e.carg, 0), totc = gs.reduce((a, e) => a + e.comp, 0), totO = gs.reduce((a, e) => a + e.otra, 0);
+      const det = h('details', { class: 'avance cargapan' }, h('summary', {}, `Cargados en SIGES y Pacamara por sección · ${tot} de ${totc} completos`, totO ? h('span', { class: 'pill-o', title: 'Alumnos pendientes de cargar porque ya tienen matrícula abierta en otra escuela' }, `🏫 ${totO} en otra escuela`) : null),
         h('div', { class: 'cgrid' }, gs.map(e => {
-          const st = e.comp && e.carg === e.comp ? 'ok' : e.carg ? 'part' : 'none';
-          return h('button', { type: 'button', class: 'ctile ' + st, title: `${e.carg} cargados en ambos de ${e.comp} con datos completos${e.inc ? ' · ' + e.inc + ' aún incompletos' : ''}. Toca para filtrar la lista.`,
+          const falta = e.comp - e.carg - e.otraC;            // completos que sí faltan por cargar
+          const st = e.comp && e.carg === e.comp ? 'ok' : e.comp && e.otraC && falta <= 0 ? 'otra' : e.carg || e.otraC ? 'part' : 'none';
+          const bar = e.comp && e.otraC ? h('div', { class: 'cbar' }, h('i', { class: 'g', style: `width:${e.carg / e.comp * 100}%` }), h('i', { class: 'p', style: `width:${e.otraC / e.comp * 100}%` }), h('i', { class: 'f', style: `width:${Math.max(falta, 0) / e.comp * 100}%` })) : null;
+          const txt = st === 'ok' ? `✔ ${e.carg} cargados` : st === 'otra' ? `✔ ${e.carg} cargados · 🏫 ${e.otraC}` : `${e.carg}/${e.comp} cargados`;
+          return h('button', { type: 'button', class: 'ctile ' + st + (e.otra && st !== 'otra' ? ' tiene-o' : ''), title: `${e.carg} cargados en ambos de ${e.comp} con datos completos${e.inc ? ' · ' + e.inc + ' aún incompletos' : ''}${e.otra ? ' · ' + e.otra + ' pendiente(s) por matrícula en otra escuela' : ''}. Toca para filtrar la lista.`,
             onclick: () => { F.grado.clear(); F.sec.clear(); F.grado.add(e.g); F.sec.add(e.s); render(); } },
-            h('b', {}, `${shortG(e.g)} ${e.s.split(' - ')[0]}${/Vesp/.test(e.s) ? ' (V)' : ''}`), h('span', {}, st === 'ok' ? `✔ ${e.carg} cargados` : `${e.carg}/${e.comp} cargados`, e.inc ? h('small', {}, ` · ${e.inc} sin completar`) : null));
+            h('b', {}, `${shortG(e.g)} ${e.s.split(' - ')[0]}${/Vesp/.test(e.s) ? ' (V)' : ''}`), h('span', {}, txt, e.inc ? h('small', {}, ` · ${e.inc} sin completar`) : null),
+            e.otra ? h('span', { class: 'o' }, `🏫 ${e.otra} en otra escuela`) : null, bar);
         })),
-        h('p', { class: 'note' }, 'Verde: todos los alumnos completos de esa sección ya están cargados en ambos sistemas. Amarillo: faltan por cargar. Gris: todavía ninguno.'));
+        h('p', { class: 'note' }, 'Verde: todos los alumnos completos de esa sección ya están cargados en ambos sistemas. Lila discontinuo: lo único que falta es de alumnos con matrícula en otra escuela. Amarillo: faltan por cargar (borde lila si además hay alumnos de otra escuela). Gris: todavía ninguno. Barra: verde cargados · lila otra escuela · rayado lo que falta.'));
       det.open = ui.cgOpen == null ? true : ui.cgOpen; det.addEventListener('toggle', () => { ui.cgOpen = det.open; });
       return det;
     }
