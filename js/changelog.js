@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211915';
+window.APP_VERSION = '202612211929';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Pase a bachillerato General o Técnico', items: [
+    'En la lista de Primer Año de bachillerato, cada fila trae un selector General | Técnico. Un clic fija la modalidad, la opción (Técnico: Salud y Bienestar Social), Primer Año, sección A - Jornada, año 2027 y fecha de ingreso.',
+    'La fila muestra una etiqueta con el bachillerato elegido.'] },
   { fecha: '21/12/2026', titulo: 'Fecha de ingreso obligatoria', items: [
     'La fecha de ingreso es obligatoria y se llena sola con 01/01/2027 en todos los alumnos que no la tengan.'] },
   { fecha: '21/12/2026', titulo: 'Campo «Opción» para bachillerato técnico', items: [

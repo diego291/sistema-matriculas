@@ -207,6 +207,16 @@
   const hashOf = d => { let x = 0x811c9dc5; for (const c of COLS) { if (c.system === 'Interno') continue; const v = trim(d[c.key]); if (!v) continue; const s = c.key + '=' + v + '|'; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } } return x.toString(36); };
   const hmem = new Map();   // huella de partida (de esta sesión) para los cargados que aún no la tienen guardada
   const hbase = rec => { if (!hmem.has(rec.id)) hmem.set(rec.id, hashOf(rec.data)); };
+  // Pase de Noveno a Primer Año de bachillerato: un clic fija General o Técnico y rellena el resto (sección A - Jornada)
+  const esPrimerBach = d => trim(d['Ingreso - Nivel']) === 'Educación Media' && trim(d['Ingreso - Grado']) === 'Primer Año';
+  function setBach(rec, tipo) {
+    const d = rec.data; if (modOf(d) === tipo) return;
+    Object.assign(d, { 'Ingreso - Nivel': 'Educación Media', 'Ingreso - Ciclo': 'Media - Único', 'Ingreso - Modalidad educativa': tipo === 'Técnico' ? 'Bachillerato Técnico Vocacional' : 'Bachillerato General',
+      'Ingreso - Modalidad atención': 'Regular', 'Ingreso - Grado': 'Primer Año', 'Ingreso - Año lectivo': '2027', 'Ingreso - Sección': 'A - Jornada' });
+    d['Ingreso - Opción'] = tipo === 'Técnico' ? 'SALUD Y BIENESTAR SOCIAL' : '';
+    fillFecha(d); touch(rec);
+    toast(tipo === 'Técnico' ? 'Bachillerato Técnico Vocacional · Salud y Bienestar Social · Primer Año A.' : 'Bachillerato General · Primer Año A.');
+  }
   const OTRA = 'Matrícula - Otra escuela';   // fecha · quién marcó que el alumno tiene matrícula abierta en otra escuela
   /* ESTADO DE CARGA */
   const bothLoaded = d => !!trim(d[CARG.pac]) && (!!trim(d[CARG.siges]) || !!trim(d[OTRA]));   // con otra escuela solo se exige Pacamara
@@ -1119,7 +1129,7 @@
         const tr = h('tr', { class: 'row' + (trim(d[OTRA]) ? ' otra-row' : '') + (carg && !cam ? ' cargado-row' : '') + (cam ? ' cambio-row' : '') + (nuevoP && !trim(d[OTRA]) ? ' nuevo-row' : ''), 'data-id': r.id, onclick: () => toggleX(tr, r, list) },
           h('td', { class: 'c1' },
             h('div', { class: 'nm' }, listName(d), d[V.tipo] === 'Nuevo ingreso' ? h('span', { class: 'tag new' }, 'Nuevo') : null, lockOf(r.id) ? h('span', { class: 'tag bad', title: lockOf(r.id).by + ' lo tiene abierto ahora' }, '✎ ' + lockOf(r.id).by.split(' ')[0]) : null, dupNie.has(nie) ? h('span', { class: 'tag bad', title: 'Otro registro tiene este mismo NIE' }, 'NIE repetido') : null),
-            h('div', { class: 'sub' }, sub), h('div', { class: 'sub' }, sub2)),
+            h('div', { class: 'sub' }, sub, esPrimerBach(d) && modOf(d) ? h('span', { class: 'cmod ' + (modOf(d) === 'Técnico' ? 'tec' : 'gen'), title: trim(d['Ingreso - Opción']) || 'Bachillerato General' }, modOf(d) === 'Técnico' ? 'Técnico · ' + (trim(d['Ingreso - Opción']) || '') : 'General') : null), h('div', { class: 'sub' }, sub2)),
           h('td', { class: 'est' },
             h('div', { class: 'mat' },
               h('span', { class: 'pill ' + (trim(d[OTRA]) ? 'na' : inSiges(d) ? 'on' : 'off'), title: trim(d[OTRA]) ? 'No aplica: tiene matrícula abierta en otra escuela, en SIGES no se matricula' : inSiges(d) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, trim(d[OTRA]) ? 'SIGES 🏫' : 'SIGES'),
@@ -1133,6 +1143,8 @@
               trim(d[OTRA]) ? h('span', { class: 'tag otra', title: 'Matrícula abierta en otra escuela\nMarcado: ' + trim(d[OTRA]) }, '🏫 Matrícula abierta en otra escuela') : null,
               trim(d[OBS]) ? h('span', { class: 'tag bad', title: trim(d[OBS]) }, '📝 Observaciones') : null)),
           h('td', { class: 'actions' },
+            esPrimerBach(d) ? h('span', { class: 'seg' + (modOf(d) === 'Técnico' ? ' tec' : modOf(d) ? ' gen' : ''), title: 'Bachillerato al que pasa (viene de Noveno): fija modalidad, opción, Primer Año y sección A' },
+              ['General', 'Técnico'].map(m => h('button', { type: 'button', class: modOf(d) === m ? 'on' : '', onclick: e => { e.stopPropagation(); setBach(r, m); render(); } }, m))) : null,
             h('button', { class: 'btn small', title: 'Abrir la ficha completa del alumno', onclick: e => { e.stopPropagation(); openRec(r.id); } }, 'Abrir ficha'),
             h('button', { class: 'btn small' + (trim(d[OTRA]) ? ' otra-on' : ' ghost'), title: trim(d[OTRA]) ? 'Marcado como matrícula abierta en otra escuela (' + trim(d[OTRA]) + '). Toca para quitar la marca.' : 'Marcar que este alumno tiene matrícula abierta en otra escuela', onclick: e => { e.stopPropagation(); if (toggleOtra(r)) render(); } }, trim(d[OTRA]) ? '🏫 Otra escuela ✔' : '🏫 Otra escuela'),
             cam ? h('button', { class: 'btn small cambio-on', title: 'Ya actualicé en SIGES/Pacamara los cambios de este alumno', onclick: e => { e.stopPropagation(); if (ackCambios(r)) render(); } }, '✔ Ya lo actualicé') : null,
@@ -1151,7 +1163,7 @@
     const mkTable = (list) => {
       const shown = list.slice(0, ui.limit), body = h('tbody', {});
       shown.forEach(r => { const tr = rowTr(r, shown); body.append(tr); if (ui.exp === r.id) { tr.classList.add('sel'); body.append(xTr(r, shown, tr)); } });
-      return h('table', { class: 'lst' }, h('colgroup', {}, h('col', {}), h('col', { style: 'width:300px' }), h('col', { style: 'width:360px' })), h('thead', {}, h('tr', {}, ['Estudiante', 'Estado', ''].map(t => h('th', {}, t)))), body);
+      return h('table', { class: 'lst' }, h('colgroup', {}, h('col', {}), h('col', { style: 'width:270px' }), h('col', { style: 'width:480px' })), h('thead', {}, h('tr', {}, ['Estudiante', 'Estado', ''].map(t => h('th', {}, t)))), body);
     };
 
     // ---------- checklist de documentos: casillas directo en la lista ----------

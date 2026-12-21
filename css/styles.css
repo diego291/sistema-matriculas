@@ -407,3 +407,10 @@ tr.row.cargado-row:hover>td{background:#dcf3e4}tr.row.nuevo-row:hover>td{backgro
 
 .cmod{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:700;vertical-align:1px}
 .cmod.gen{background:#e0ecff;color:#1e4ea0}.cmod.tec{background:#fde7c8;color:#8a4b00}
+/* selector General | Técnico en la fila (pase de Noveno a Primer Año de bachillerato) */
+.seg{display:inline-flex;border:1px solid #1e4fa3;border-radius:8px;overflow:hidden;margin-right:6px;vertical-align:middle}
+.seg button{border:0;background:#fff;color:#1e4fa3;font-weight:600;font-size:12.5px;padding:5px 10px;cursor:pointer}
+.seg button+button{border-left:1px solid #1e4fa3}
+.seg button.on{background:#1e4fa3;color:#fff}
+.seg.tec{border-color:#0f7a5a}.seg.tec button{color:#0f7a5a}.seg.tec button+button{border-left-color:#0f7a5a}.seg.tec button.on{background:#0f7a5a;color:#fff}
+td.actions{white-space:nowrap}
