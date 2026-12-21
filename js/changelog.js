@@ -1,6 +1,9 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211454';
+window.APP_VERSION = '202612211501';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Otra escuela: en SIGES no, en Pacamara sí', items: [
+    'Un alumno marcado «🏫 Otra escuela» ya no lleva marca de «cargado en SIGES» (si la tenía, se quita) y no se puede volver a poner. En Pacamara sí se marca normal.',
+    'Para esos alumnos basta con estar cargados en Pacamara para contarlos como listos. El script de SIGES también los salta.'] },
   { fecha: '21/12/2026', titulo: 'Cuadro de secciones: alumnos en otra escuela', items: [
     'Cada sección muestra cuántos pendientes lo son porque tienen matrícula abierta en otra escuela (🏫), con una barra verde / lila / rayada.',
     'Si lo único que falta en una sección es de otra escuela, el recuadro queda lila con borde discontinuo. Arriba se ve el total.'] },

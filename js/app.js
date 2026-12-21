@@ -122,6 +122,7 @@
   function applyFixed(rec) {
     let ch = false;
     for (const k in FIXED) if (rec.data[k] !== FIXED[k]) { rec.data[k] = FIXED[k]; ch = true; }
+    if (trim(rec.data[OTRA]) && trim(rec.data[CARG.siges])) { rec.data[CARG.siges] = ''; ch = true; }   // con matrícula en otra escuela no se puede matricular en SIGES (Pacamara sí)
     return ch;
   }
 
@@ -667,8 +668,9 @@
   /** Marca / quita «matrícula abierta en otra escuela» (queda fecha y quién). */
   function toggleOtra(rec) {
     const d = rec.data, on = trim(d[OTRA]);
-    if (!on) { const who = operator(); if (!who) return false; d[OTRA] = `${today()} · ${who}`; } else d[OTRA] = '';
-    touch(rec); toast(on ? 'Se quitó la marca de otra escuela.' : '🏫 Marcado: matrícula abierta en otra escuela.'); return true;
+    let quito = false;
+    if (!on) { const who = operator(); if (!who) return false; d[OTRA] = `${today()} · ${who}`; if (trim(d[CARG.siges])) { d[CARG.siges] = ''; quito = true; } } else d[OTRA] = '';
+    touch(rec); toast(on ? 'Se quitó la marca de otra escuela.' : '🏫 Marcado: matrícula abierta en otra escuela. En SIGES no se matricula; en Pacamara sí.' + (quito ? ' Se quitó su marca de «cargado en SIGES».' : ''), on ? 3200 : 5500); return true;
   }
 
   function setVerified(rec, estado) {
@@ -713,8 +715,8 @@
       const tabs = h('div', { class: 'seg' }, [['siges', 'SIGES'], ['pac', 'Pacamara']].map(([k, t]) => h('button', { type: 'button', class: 'segb' + (sys === k ? ' on ok' : ''), onclick: () => { sys = k; paint(); } }, t + (trim(d[k === 'siges' ? CARG.siges : CARG.pac]) ? ' ✔' : ''))));
       const done = trim(d[mark]);
       const bar = h('div', { class: 'loadbar' }, tabs, h('button', { class: 'btn ghost small', type: 'button', title: 'Copia los datos de este alumno para el script de autollenado', onclick: () => { copyText(JSON.stringify(scriptPayload([rec], sys))); toast('Datos copiados para el script.'); } }, 'Copiar para el script'),
-        done ? h('span', { class: 'tag ok' }, 'Cargado: ' + done) : h('span', { class: 'tag bad' }, 'Falta cargar'),
-        h('button', { class: 'btn' + (done ? ' ghost' : ''), type: 'button', onclick: () => {
+        sys === 'siges' && trim(d[OTRA]) ? h('span', { class: 'tag otra' }, '🏫 En SIGES no se puede: tiene matrícula abierta en otra escuela') : done ? h('span', { class: 'tag ok' }, 'Cargado: ' + done) : h('span', { class: 'tag bad' }, 'Falta cargar'),
+        sys === 'siges' && trim(d[OTRA]) ? null : h('button', { class: 'btn' + (done ? ' ghost' : ''), type: 'button', onclick: () => {
           const who = operator(); if (!who) return;
           d[mark] = done ? '' : `${today()} · ${who}`; touch(rec); paint(); renderSoft();
           toast(done ? 'Marca quitada.' : `Marcado como cargado en ${name}.`);
@@ -856,7 +858,7 @@
       if (ui.status === 'ok' && missingOf(r).length) return false;
       if (ui.status === 'falta' && !missingOf(r).length) return false;
       if (ui.status === 'm_falta' && inSiges(r.data) && inPaca(r.data)) return false;
-      if (ui.status === 'c_sg' && trim(r.data[CARG.siges])) return false;
+      if (ui.status === 'c_sg' && (trim(r.data[CARG.siges]) || trim(r.data[OTRA]))) return false;
       if (ui.status === 'c_pa' && trim(r.data[CARG.pac])) return false;
       if (ui.status === 'dfalta' && !docsMissing(r.data).length) return false;
       if (ui.status === 'dsin' && !docsPending(r.data)) return false;
@@ -945,14 +947,16 @@
       return det;
     }
     // ----- carga en ambos sistemas: marcar lo descargado y ver el avance por sección -----
-    const bothLoaded = d => !!(trim(d[CARG.siges]) && trim(d[CARG.pac]));
+    const bothLoaded = d => !!trim(d[CARG.pac]) && (!!trim(d[CARG.siges]) || !!trim(d[OTRA]));   // con otra escuela solo se exige Pacamara
     function cargaGroups() {
       const m = new Map();
       records.forEach(r => {
         const d = r.data; if (!enTrabajo(d)) return;
         const g = gradoOf(d), sc = seccOf(d), k = g + '\u0001' + sc, e = m.get(k) || { g, s: sc, comp: 0, carg: 0, inc: 0, pend: [], otra: 0, otraC: 0 };
         const otra = !!trim(d[OTRA]);
-        if (bothLoaded(d)) { e.comp++; e.carg++; } else if (!missingOf(r).length) { e.comp++; e.pend.push(r); if (otra) { e.otra++; e.otraC++; } } else { e.inc++; if (otra) e.otra++; }   // otra = pendientes porque ya tienen matrícula abierta en otra escuela
+        if (otra) e.otra++;                                    // en otra escuela: no se matriculan en SIGES (Pacamara sí)
+        if (bothLoaded(d)) { e.comp++; if (otra) e.otraC++; else e.carg++; }   // otraC = en otra escuela y ya cargados en Pacamara (solo les falta SIGES, que no se puede)
+        else if (!missingOf(r).length) { e.comp++; e.pend.push(r); } else e.inc++;
         m.set(k, e);
       });
       return [...m.values()].sort((a, b) => byGrade(a.g, b.g) || a.s.localeCompare(b.s, 'es'));
@@ -960,25 +964,25 @@
     function marcarCargados(list) {
       const who = operator(); if (!who) return false;
       const st = `${today()} · ${who}`;
-      list.forEach(r => { const d = r.data; if (!trim(d[CARG.siges])) d[CARG.siges] = st; if (!trim(d[CARG.pac])) d[CARG.pac] = st; touch(r); });
+      list.forEach(r => { const d = r.data; if (!trim(d[CARG.siges]) && !trim(d[OTRA])) d[CARG.siges] = st; if (!trim(d[CARG.pac])) d[CARG.pac] = st; touch(r); });   // con otra escuela solo Pacamara
       return true;
     }
     const ORD = { Primer: '1°', Segundo: '2°', Tercer: '3°', Cuarto: '4°', Quinto: '5°', Sexto: '6°', Séptimo: '7°', Octavo: '8°', Noveno: '9°' };
     const shortG = g => g.replace(/^(\S+) Grado$/, (m, o) => (ORD[o] || o) + ' grado').replace(/^(\S+) Año$/, (m, o) => (ORD[o] || o) + ' año').replace('Parvularia ', 'Parv. ');
     function cargaPanel() {
-      const gs = cargaGroups(), tot = gs.reduce((a, e) => a + e.carg, 0), totc = gs.reduce((a, e) => a + e.comp, 0), totO = gs.reduce((a, e) => a + e.otra, 0);
+      const gs = cargaGroups(), tot = gs.reduce((a, e) => a + e.carg + e.otraC, 0), totc = gs.reduce((a, e) => a + e.comp, 0), totO = gs.reduce((a, e) => a + e.otra, 0);
       const det = h('details', { class: 'avance cargapan' }, h('summary', {}, `Cargados en SIGES y Pacamara por sección · ${tot} de ${totc} completos`, totO ? h('span', { class: 'pill-o', title: 'Alumnos pendientes de cargar porque ya tienen matrícula abierta en otra escuela' }, `🏫 ${totO} en otra escuela`) : null),
         h('div', { class: 'cgrid' }, gs.map(e => {
           const falta = e.comp - e.carg - e.otraC;            // completos que sí faltan por cargar
           const st = e.comp && e.carg === e.comp ? 'ok' : e.comp && e.otraC && falta <= 0 ? 'otra' : e.carg || e.otraC ? 'part' : 'none';
           const bar = e.comp && e.otraC ? h('div', { class: 'cbar' }, h('i', { class: 'g', style: `width:${e.carg / e.comp * 100}%` }), h('i', { class: 'p', style: `width:${e.otraC / e.comp * 100}%` }), h('i', { class: 'f', style: `width:${Math.max(falta, 0) / e.comp * 100}%` })) : null;
-          const txt = st === 'ok' ? `✔ ${e.carg} cargados` : st === 'otra' ? `✔ ${e.carg} cargados · 🏫 ${e.otraC}` : `${e.carg}/${e.comp} cargados`;
+          const txt = st === 'ok' ? `✔ ${e.carg} cargados` : st === 'otra' ? `✔ ${e.carg} cargados · 🏫 ${e.otraC}` : `${e.carg + e.otraC}/${e.comp} cargados`;
           return h('button', { type: 'button', class: 'ctile ' + st + (e.otra && st !== 'otra' ? ' tiene-o' : ''), title: `${e.carg} cargados en ambos de ${e.comp} con datos completos${e.inc ? ' · ' + e.inc + ' aún incompletos' : ''}${e.otra ? ' · ' + e.otra + ' pendiente(s) por matrícula en otra escuela' : ''}. Toca para filtrar la lista.`,
             onclick: () => { F.grado.clear(); F.sec.clear(); F.grado.add(e.g); F.sec.add(e.s); render(); } },
             h('b', {}, `${shortG(e.g)} ${e.s.split(' - ')[0]}${/Vesp/.test(e.s) ? ' (V)' : ''}`), h('span', {}, txt, e.inc ? h('small', {}, ` · ${e.inc} sin completar`) : null),
             e.otra ? h('span', { class: 'o' }, `🏫 ${e.otra} en otra escuela`) : null, bar);
         })),
-        h('p', { class: 'note' }, 'Verde: todos los alumnos completos de esa sección ya están cargados en ambos sistemas. Lila discontinuo: lo único que falta es de alumnos con matrícula en otra escuela. Amarillo: faltan por cargar (borde lila si además hay alumnos de otra escuela). Gris: todavía ninguno. Barra: verde cargados · lila otra escuela · rayado lo que falta.'));
+        h('p', { class: 'note' }, 'Verde: todos los alumnos completos de esa sección ya están cargados en ambos sistemas. Lila discontinuo: todo lo demás está cargado y solo quedan alumnos con matrícula en otra escuela (esos van solo en Pacamara). Amarillo: faltan por cargar (borde lila si además hay alumnos de otra escuela). Gris: todavía ninguno. Barra: verde cargados · lila otra escuela · rayado lo que falta.'));
       det.open = ui.cgOpen == null ? true : ui.cgOpen; det.addEventListener('toggle', () => { ui.cgOpen = det.open; });
       return det;
     }
@@ -1088,7 +1092,7 @@
             h('div', { class: 'sub' }, sub), h('div', { class: 'sub' }, sub2)),
           h('td', { class: 'est' },
             h('div', { class: 'mat' },
-              h('span', { class: 'pill ' + (inSiges(d) ? 'on' : 'off'), title: inSiges(d) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, 'SIGES'),
+              h('span', { class: 'pill ' + (trim(d[OTRA]) ? 'na' : inSiges(d) ? 'on' : 'off'), title: trim(d[OTRA]) ? 'No aplica: tiene matrícula abierta en otra escuela, en SIGES no se matricula' : inSiges(d) ? 'Con matrícula abierta en SIGES' : 'No aparece con matrícula abierta en SIGES' }, trim(d[OTRA]) ? 'SIGES 🏫' : 'SIGES'),
               h('span', { class: 'pill ' + (inPaca(d) ? 'on' : 'off'), title: inPaca(d) ? 'Matrícula 2027 cargada en Pacamara' : 'Aún sin matricular en Pacamara' + (trim(d['Ingreso - Sección actual (referencia)']) ? ' (su sección actual: ' + d['Ingreso - Sección actual (referencia)'] + ')' : '') }, 'Pacamara')),
             h('div', { class: 'l2' },
               miss.length ? h('span', { class: 'tag bad', title: miss.slice(0, 12).map(m => m.label).join('\n') }, `Faltan ${miss.length} datos`) : h('span', { class: 'tag ok', title: 'Todos los campos obligatorios de SIGES y Pacamara están llenos' }, '✔ Datos completos'),
@@ -1445,14 +1449,14 @@
       const fillDet = () => det.querySelector('.valgrid').replaceChildren(...[V.tipo, V.origen, V.siges, V.docs, V.fecha, V.por].map(k => field(BYKEY[k], d, () => { touch(rec); savedEl.textContent = 'Guardado'; paint(); })));
       const save = () => { touch(rec); savedEl.textContent = 'Guardado'; paint(); };
       const otraBtn = () => { const on = trim(d[OTRA]); return h('button', { class: 'btn' + (on ? ' otra-on' : ' ghost'), type: 'button', title: on ? 'Marcado: ' + on + '. Toca para quitar la marca.' : 'Marcar que tiene matrícula abierta en otra escuela', onclick: () => { if (toggleOtra(rec)) { savedEl.textContent = 'Guardado'; paint(); } } }, on ? '🏫 Otra escuela ✔' : '🏫 Otra escuela'); };
-      const cargaBtn = (mark, name) => { const on = trim(d[mark]); return h('button', { class: 'btn' + (on ? '' : ' ghost'), type: 'button', title: on || '', onclick: () => { const who = operator(); if (!who) return; d[mark] = on ? '' : `${today()} · ${who}`; save(); if (!on && trim(d[CARG.siges]) && trim(d[CARG.pac])) finishToList('✔ Matrícula completada: ' + (listName(d) || 'alumno') + '. Cargado en SIGES y Pacamara.'); } }, on ? `✔ Cargado en ${name}` : `Marcar cargado en ${name}`); };
+      const cargaBtn = (mark, name) => { const on = trim(d[mark]); return h('button', { class: 'btn' + (on ? '' : ' ghost'), type: 'button', title: on || '', onclick: () => { const who = operator(); if (!who) return; d[mark] = on ? '' : `${today()} · ${who}`; save(); if (!on && bothLoaded(d)) finishToList('✔ Matrícula completada: ' + (listName(d) || 'alumno') + (trim(d[OTRA]) ? '. Cargado en Pacamara (en SIGES no aplica: otra escuela).' : '. Cargado en SIGES y Pacamara.')); } }, on ? `✔ Cargado en ${name}` : `Marcar cargado en ${name}`); };
       function paint() {
         const body = [];
         if (nuevo) {
           const dm = docsMissing(d), dp = docsPending(d);
           body.push(h('h3', {}, 'Nuevo ingreso · seguimiento'),
             h('div', { class: 'valrow' }, h('span', {}, 'Documentos'), dm.length ? h('span', { class: 'pill2 bad' }, 'Faltan: ' + dm.join(', ')) : dp ? h('span', { class: 'pill2 warn' }, dp + ' sin revisar') : h('span', { class: 'pill2 ok' }, 'Completos')),
-            h('div', { class: 'valbtns' }, cargaBtn(CARG.siges, 'SIGES'), cargaBtn(CARG.pac, 'Pacamara'), otraBtn(),
+            h('div', { class: 'valbtns' }, trim(d[OTRA]) ? h('button', { class: 'btn ghost', type: 'button', disabled: true, title: 'Tiene matrícula abierta en otra escuela: en SIGES no se puede matricular' }, 'SIGES: no aplica (otra escuela)') : cargaBtn(CARG.siges, 'SIGES'), cargaBtn(CARG.pac, 'Pacamara'), otraBtn(),
               h('button', { class: 'btn ghost', type: 'button', onclick: () => openLoader(rec) }, '📋 Ver datos para cargar')),
             h('div', { class: 'hint' }, 'Sus datos se cargan directo en SIGES y Pacamara; aquí solo llevas el control de documentos y de la carga.'));
         } else {
