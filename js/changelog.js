@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211511';
+window.APP_VERSION = '202612211521';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Bachillerato General y Técnico separados', items: [
+    'En el cuadro de secciones, los años de bachillerato aparecen separados: «General» (azul) y «Técnico» (naranja). Al tocar un recuadro se filtra la lista solo con esa modalidad y aparece un chip «Bachillerato General/Técnico» que se puede quitar.'] },
   { fecha: '21/12/2026', titulo: 'Colores de carga: cargados, nuevos y con cambios', items: [
     'Fila verde: matrícula cargada (SIGES y Pacamara; con otra escuela basta Pacamara). Fila azul: nuevo ingreso que todavía no se carga. Fila lila: otra escuela. Fila naranja: ya estaba cargado pero cambió después.',
     'Para los naranja aparece «✔ Ya lo actualicé»: lo pulsas cuando pasaste los cambios a SIGES/Pacamara y la fila vuelve a verde.',

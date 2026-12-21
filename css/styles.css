@@ -404,3 +404,6 @@ tr.row.cargado-row:hover>td{background:#dcf3e4}tr.row.nuevo-row:hover>td{backgro
 .pill-n,.pill-c{border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:8px;cursor:pointer}
 .pill-n{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}
 .pill-c{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}
+
+.cmod{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:700;vertical-align:1px}
+.cmod.gen{background:#e0ecff;color:#1e4ea0}.cmod.tec{background:#fde7c8;color:#8a4b00}

@@ -65,7 +65,7 @@
     setTimeout(() => toast('Código de acceso guardado en este navegador.'), 300);
   })();
   let queue = Object.assign({ up: [], del: [] }, load(LS.q, {}));
-  const ui = { status: '', autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', f: { ciclo: new Set(), grado: new Set(), sec: new Set() }, openMs: '', solo: load('matricula.solo.v1', true) };
+  const ui = { mod: '', status: '', autoPrev: { Est: '', Resp: '' }, view: 'list', id: null, step: 0, sys: 'all', onlyMissing: false, search: '', f: { ciclo: new Set(), grado: new Set(), sec: new Set() }, openMs: '', solo: load('matricula.solo.v1', true) };
   // Los alumnos se guardan en IndexedDB (localStorage solo admite ~5 MB y ya no alcanzaba para todos los alumnos).
   const recDb = () => new Promise((res, rej) => { try { const r = indexedDB.open('matriculas-rec', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
   let recIdb = true, recWarned = false;
@@ -195,6 +195,7 @@
   }
   const chgTime = iso => { const t = new Date(iso); if (isNaN(t)) return ''; const hm = t.toLocaleTimeString('es-SV', { hour: '2-digit', minute: '2-digit', hour12: false }); return t.toDateString() === new Date().toDateString() ? 'hoy ' + hm : t.toLocaleDateString('es-SV', { day: '2-digit', month: '2-digit' }) + ' ' + hm; };
   const CARG = { siges: 'Matrícula - Cargado SIGES', pac: 'Matrícula - Cargado Pacamara' };
+  const modOf = d => { const m = norm(d['Ingreso - Modalidad educativa']); return /tecnic/.test(m) ? 'Técnico' : /general/.test(m) ? 'General' : ''; };   // bachillerato general o técnico
   const HUELLA = 'Matrícula - Huella al cargar';   // huella de los datos en el momento de cargar: si cambian después, se avisa
   const hashOf = d => { let x = 0x811c9dc5; for (const c of COLS) { if (c.system === 'Interno') continue; const v = trim(d[c.key]); if (!v) continue; const s = c.key + '=' + v + '|'; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } } return x.toString(36); };
   const hmem = new Map();   // huella de partida (de esta sesión) para los cargados que aún no la tienen guardada
@@ -850,7 +851,7 @@
     const seccOf = d => trim(d['Ingreso - Sección']) || '(sin sección)';
     const byGrade = (x, y) => gIdx(x) - gIdx(y) || x.localeCompare(y, 'es');
     const F = ui.f;
-    const pass = (d, skip) => (skip === 'ciclo' || !F.ciclo.size || F.ciclo.has(cicloOf(d))) && (skip === 'grado' || !F.grado.size || F.grado.has(gradoOf(d))) && (skip === 'sec' || !F.sec.size || F.sec.has(seccOf(d)));
+    const pass = (d, skip) => (skip === 'ciclo' || !F.ciclo.size || F.ciclo.has(cicloOf(d))) && (skip === 'grado' || !F.grado.size || F.grado.has(gradoOf(d))) && (skip === 'sec' || !F.sec.size || F.sec.has(seccOf(d))) && (!ui.mod || modOf(d) === ui.mod);
     // Las opciones de cada lista se calculan con lo elegido en las otras dos (y se cuentan estudiantes)
     const optsOf = (fn, skip, sorter) => {
       const m = new Map();
@@ -931,13 +932,14 @@
         h('div', { class: 'ms-pop' }, ...STATES.map(([v, t]) => { const rd = h('input', { type: 'radio', name: 'est' }); rd.checked = ui.status === v; rd.addEventListener('change', () => { ui.status = v; ui.openMs = ''; render(); }); return h('label', { class: 'ms-opt' + (ui.status === v ? ' sel' : '') }, rd, h('span', {}, t)); })));
       return det;
     })();
-    const anyF = F.ciclo.size || F.grado.size || F.sec.size || ui.status;
+    const anyF = F.ciclo.size || F.grado.size || F.sec.size || ui.status || ui.mod;
     const chipsRow = anyF ? h('div', { class: 'fchips' }, [...['ciclo', 'grado', 'sec'].flatMap(k => [...F[k]].map(v =>
       h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { F[k].delete(v); render(); } }, (k === 'sec' ? 'Sección ' : '') + v, ' ✕'))),
-      ui.status ? h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { ui.status = ''; render(); } }, stName(ui.status), ' ✕') : null]) : null;
-    const clr = anyF ? h('button', { class: 'linkbtn', onclick: () => { F.ciclo.clear(); F.grado.clear(); F.sec.clear(); ui.status = ''; render(); } }, 'Quitar filtros') : null;
+      ui.status ? h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { ui.status = ''; render(); } }, stName(ui.status), ' ✕') : null,
+      ui.mod ? h('button', { class: 'fchip', title: 'Quitar este filtro', onclick: () => { ui.mod = ''; render(); } }, 'Bachillerato ' + ui.mod, ' ✕') : null]) : null;
+    const clr = anyF ? h('button', { class: 'linkbtn', onclick: () => { F.ciclo.clear(); F.grado.clear(); F.sec.clear(); ui.status = ''; ui.mod = ''; render(); } }, 'Quitar filtros') : null;
     // paginación: solo se dibujan las primeras filas (la lista completa sigue en el filtro, impresión y exportación)
-    const limKey = JSON.stringify([[...F.ciclo], [...F.grado], [...F.sec], ui.status, ui.search]);
+    const limKey = JSON.stringify([[...F.ciclo], [...F.grado], [...F.sec], ui.status, ui.search, ui.mod]);
     if (ui.limKey !== limKey) { ui.limKey = limKey; ui.limit = 100; }
 
     ui.visible = rows;
@@ -957,7 +959,7 @@
       records.forEach(r => { const g = gradoOf(r.data); const e = m.get(g) || { t: 0, v: 0 }; e.t++; if (isVerified(r.data)) e.v++; m.set(g, e); });
       const list = [...m.entries()].sort((a, b) => byGrade(a[0], b[0]));
       const det = h('details', { class: 'avance' }, h('summary', {}, 'Avance de verificación por grado'),
-        h('div', { class: 'avgrid' }, list.map(([g, e]) => h('div', { class: 'avrow', onclick: () => { F.grado.clear(); F.grado.add(g); render(); } },
+        h('div', { class: 'avgrid' }, list.map(([g, e]) => h('div', { class: 'avrow', onclick: () => { F.grado.clear(); F.grado.add(g); ui.mod = ''; render(); } },
           h('span', {}, g), h('div', { class: 'bar' }, h('i', { style: `width:${e.t ? Math.round(100 * e.v / e.t) : 0}%` })), h('em', {}, `${e.v}/${e.t}`)))));
       det.open = !!ui.avOpen; det.addEventListener('toggle', () => { ui.avOpen = det.open; });
       return det;
@@ -967,14 +969,14 @@
       const m = new Map();
       records.forEach(r => {
         const d = r.data; if (!enTrabajo(d)) return;
-        const g = gradoOf(d), sc = seccOf(d), k = g + '\u0001' + sc, e = m.get(k) || { g, s: sc, comp: 0, carg: 0, inc: 0, pend: [], otra: 0, otraC: 0 };
+        const g = gradoOf(d), sc = seccOf(d), mo = modOf(d), k = g + '\u0001' + sc + '\u0001' + mo, e = m.get(k) || { g, s: sc, mod: mo, comp: 0, carg: 0, inc: 0, pend: [], otra: 0, otraC: 0 };
         const otra = !!trim(d[OTRA]);
         if (otra) e.otra++;                                    // en otra escuela: no se matriculan en SIGES (Pacamara sí)
         if (bothLoaded(d)) { e.comp++; if (otra) e.otraC++; else e.carg++; }   // otraC = en otra escuela y ya cargados en Pacamara (solo les falta SIGES, que no se puede)
         else if (!missingOf(r).length) { e.comp++; e.pend.push(r); } else e.inc++;
         m.set(k, e);
       });
-      return [...m.values()].sort((a, b) => byGrade(a.g, b.g) || a.s.localeCompare(b.s, 'es'));
+      return [...m.values()].sort((a, b) => byGrade(a.g, b.g) || (a.mod || '').localeCompare(b.mod || '', 'es') || a.s.localeCompare(b.s, 'es'));
     }
     function marcarCargados(list) {
       const who = operator(); if (!who) return false;
@@ -996,8 +998,8 @@
           const bar = e.comp && e.otraC ? h('div', { class: 'cbar' }, h('i', { class: 'g', style: `width:${e.carg / e.comp * 100}%` }), h('i', { class: 'p', style: `width:${e.otraC / e.comp * 100}%` }), h('i', { class: 'f', style: `width:${Math.max(falta, 0) / e.comp * 100}%` })) : null;
           const txt = st === 'ok' ? `✔ ${e.carg} cargados` : st === 'otra' ? `✔ ${e.carg} cargados · 🏫 ${e.otraC}` : `${e.carg + e.otraC}/${e.comp} cargados`;
           return h('button', { type: 'button', class: 'ctile ' + st + (e.otra && st !== 'otra' ? ' tiene-o' : ''), title: `${e.carg} cargados en ambos de ${e.comp} con datos completos${e.inc ? ' · ' + e.inc + ' aún incompletos' : ''}${e.otra ? ' · ' + e.otra + ' pendiente(s) por matrícula en otra escuela' : ''}. Toca para filtrar la lista.`,
-            onclick: () => { F.grado.clear(); F.sec.clear(); F.grado.add(e.g); F.sec.add(e.s); render(); } },
-            h('b', {}, `${shortG(e.g)} ${e.s.split(' - ')[0]}${/Vesp/.test(e.s) ? ' (V)' : ''}`), h('span', {}, txt, e.inc ? h('small', {}, ` · ${e.inc} sin completar`) : null),
+            onclick: () => { F.grado.clear(); F.sec.clear(); F.grado.add(e.g); F.sec.add(e.s); ui.mod = e.mod || ''; render(); } },
+            h('b', {}, `${shortG(e.g)} ${e.s.split(' - ')[0]}${/Vesp/.test(e.s) ? ' (V)' : ''}`, e.mod ? h('span', { class: 'cmod ' + (e.mod === 'Técnico' ? 'tec' : 'gen') }, e.mod === 'Técnico' ? 'Técnico' : 'General') : null), h('span', {}, txt, e.inc ? h('small', {}, ` · ${e.inc} sin completar`) : null),
             e.otra ? h('span', { class: 'o' }, `🏫 ${e.otra} en otra escuela`) : null, bar);
         })),
         h('p', { class: 'note' }, 'Verde: todos los alumnos completos de esa sección ya están cargados en ambos sistemas. Lila discontinuo: todo lo demás está cargado y solo quedan alumnos con matrícula en otra escuela (esos van solo en Pacamara). Amarillo: faltan por cargar (borde lila si además hay alumnos de otra escuela). Gris: todavía ninguno. Barra: verde cargados · lila otra escuela · rayado lo que falta.'));
@@ -1645,7 +1647,7 @@
   // ---------- CSV ----------
   const csvCell = v => { v = v == null ? '' : String(v); return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   function exportSource() {
-    const F = ui.f, filtered = F.ciclo.size || F.grado.size || F.sec.size || ui.status || ui.search;
+    const F = ui.f, filtered = F.ciclo.size || F.grado.size || F.sec.size || ui.status || ui.search || ui.mod;
     const src = filtered && ui.visible && ui.view === 'list' ? ui.visible : records;
     return ui.solo ? src.filter(r => !missingOf(r).length) : src;
   }
