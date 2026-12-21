@@ -1,6 +1,8 @@
 /* Versión y novedades del sistema. La versión (APP_VERSION) la actualiza tools/stamp.py en cada publicación. */
-window.APP_VERSION = '202612211936';
+window.APP_VERSION = '202612211937';
 window.APP_CHANGELOG = [
+  { fecha: '21/12/2026', titulo: 'Selector General | Técnico también en Noveno', items: [
+    'Los alumnos que aún figuran en Noveno Grado también tienen el selector General | Técnico; al elegir, pasan a Primer Año de ese bachillerato.'] },
   { fecha: '21/12/2026', titulo: 'Buscador sin tildes', items: [
     'El buscador ignora tildes y mayúsculas: «sofia» encuentra «Sofía».'] },
   { fecha: '21/12/2026', titulo: 'Pase a bachillerato General o Técnico', items: [

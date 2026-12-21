@@ -208,7 +208,7 @@
   const hmem = new Map();   // huella de partida (de esta sesión) para los cargados que aún no la tienen guardada
   const hbase = rec => { if (!hmem.has(rec.id)) hmem.set(rec.id, hashOf(rec.data)); };
   // Pase de Noveno a Primer Año de bachillerato: un clic fija General o Técnico y rellena el resto (sección A - Jornada)
-  const esPrimerBach = d => trim(d['Ingreso - Nivel']) === 'Educación Media' && trim(d['Ingreso - Grado']) === 'Primer Año';
+  const esPrimerBach = d => (trim(d['Ingreso - Nivel']) === 'Educación Media' && trim(d['Ingreso - Grado']) === 'Primer Año') || trim(d['Ingreso - Grado']) === 'Noveno Grado';   // incluye a los de Noveno que pasan a bachillerato
   function setBach(rec, tipo) {
     const d = rec.data; if (modOf(d) === tipo) return;
     Object.assign(d, { 'Ingreso - Nivel': 'Educación Media', 'Ingreso - Ciclo': 'Media - Único', 'Ingreso - Modalidad educativa': tipo === 'Técnico' ? 'Bachillerato Técnico Vocacional' : 'Bachillerato General',
