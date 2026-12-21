@@ -381,3 +381,8 @@ tr.xrow td{padding:0;background:#f4f7fd;border-bottom:1px solid #dbe3f2}
 .cbar i{display:block;height:100%}.cbar .g{background:#2e9d5b}.cbar .p{background:#8b5cf6}.cbar .f{background:repeating-linear-gradient(45deg,#f0b35a,#f0b35a 3px,#f9d9a3 3px,#f9d9a3 6px)}
 
 .pill.na{background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe;text-decoration:none}
+
+tr.row.otra-row>td{background:#f3e8ff}
+tr.row.otra-row>td:first-child{box-shadow:inset 5px 0 0 #8b5cf6}
+tr.row.otra-row:hover>td{background:#ecdcff}
+tr.row.otra-row.sel>td{background:#e4d0fb}
