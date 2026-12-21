@@ -164,7 +164,7 @@ add("Ingreso - Nivel", g, S, "", "Nivel", "", "NIVEL", "Los demás campos (Ciclo
 add("Ingreso - Ciclo", g, S, "", "Ciclo", "", TXT, "Texto exacto del catálogo (se carga según Nivel).", "")
 add("Ingreso - Modalidad educativa", g, S, "", "Modalidad educativa", "", TXT, "Texto exacto del catálogo.", "")
 add("Ingreso - Modalidad atención", g, S, "", "Modalidad Atención", "", TXT, "Texto exacto del catálogo.", "")
-add("Ingreso - Opción", g, S, "SIGES", "Opción", "", TXT, "Solo bachillerato técnico. SIGES la pide (ej. SALUD Y BIENESTAR SOCIAL); se llena sola.", "SALUD Y BIENESTAR SOCIAL")
+add("Ingreso - Opción", g, S, "SIGES", "Opción", "", "OPCION", "Solo bachillerato técnico (lista de SIGES). Por defecto SALUD Y BIENESTAR SOCIAL.", "SALUD Y BIENESTAR SOCIAL")
 add("Ingreso - Grado", g, A, "Ambos", "Grado", "Sección (incluye el grado)", TXT, "Pacamara guarda grado + letra juntos (ej. PRIMER GRADO A).", "Primer grado")
 add("Ingreso - Año lectivo", g, S, "", "Año lectivo", "", TXT, "", "2027")
 add("Ingreso - Sección", g, A, "Ambos", "Sección", "Sección", TXT, "Letra (A, B, C, D).", "A")
